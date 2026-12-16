@@ -12,8 +12,8 @@ pnpm install
 pnpm dev
 ```
 
-Open <http://localhost:5173>. Vite proxies `/api` and `/hubs` to the ASP.NET Core app on
-<http://127.0.0.1:5161>.
+Open <http://localhost:5173>. Vite proxies `/api` to the AdonisJS API on
+<http://localhost:3333>.
 
 Useful checks:
 
@@ -30,7 +30,7 @@ added:
 
 - login/register behavior and auth state
 - API calls, token storage, profile editing, and logout
-- SignalR connections and message handling
+- SSE transport, subscriptions, and message handling
 - theme toggle persistence (DaisyUI still follows the OS color-scheme preference)
 - forms, data tables, and other business interactions
 

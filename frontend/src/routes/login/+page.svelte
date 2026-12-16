@@ -14,8 +14,8 @@
 				This page is a static placeholder. Add your login form here.
 			</p>
 			<p class="text-sm text-base-content/60">
-				The backend currently maps Identity endpoints under
-				<code class="rounded bg-base-300 px-1">/api/auth</code>.
+				The AdonisJS API currently maps authentication endpoints under
+				<code class="rounded bg-base-300 px-1">/api/v1/auth</code>.
 			</p>
 			<a class="btn mt-4 self-start btn-ghost" href={resolve('/')}>Back home</a>
 		</div>

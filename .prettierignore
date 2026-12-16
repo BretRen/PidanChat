@@ -1,0 +1,14 @@
+.adonisjs
+node_modules
+build
+database/schema.ts
+frontend
+.tmp
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+.flow/docs/
+.flow/lenses/
+.agents/skills/flow-*
+.opencode/commands/flow-*
+.opencode/agents/flow-*

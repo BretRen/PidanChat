@@ -21,13 +21,8 @@ export default defineConfig({
 		strictPort: true,
 		proxy: {
 			'/api': {
-				target: 'http://127.0.0.1:5161',
+				target: 'http://localhost:3333',
 				changeOrigin: true
-			},
-			'/hubs': {
-				target: 'http://127.0.0.1:5161',
-				changeOrigin: true,
-				ws: true
 			}
 		}
 	}

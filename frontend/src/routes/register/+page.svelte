@@ -14,7 +14,9 @@
 				This page is a static placeholder. Add your registration form here.
 			</p>
 			<p class="text-sm text-base-content/60">
-				When you are ready, connect it to the Identity register endpoint.
+				When you are ready, connect it to <code class="rounded bg-base-300 px-1">
+					POST /api/v1/auth/signup
+				</code>.
 			</p>
 			<a class="btn mt-4 self-start btn-ghost" href={resolve('/')}>Back home</a>
 		</div>
