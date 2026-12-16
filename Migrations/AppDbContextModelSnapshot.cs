@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215053855_InitialCreate";
+    public override string LastMigrationId => "20261215061120_AddWorkspaceChannelTopicMessage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -89,22 +89,185 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUsers");
             });
 
-        modelBuilder.Entity("ChatRoomDotnet.Data.ChatRoomEntity", b =>
+        modelBuilder.Entity("ChatRoomDotnet.Models.Channel", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
 
-                b.Property<DateTimeOffset>("CreatedAt")
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsPrivate")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Name")
                     .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("WorkspaceId")
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
 
-                b.ToTable("Rooms");
+                b.HasIndex("CreatedById");
+
+                b.HasIndex("WorkspaceId", "Name")
+                    .IsUnique();
+
+                b.ToTable("Channels");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.ChannelMember", b =>
+            {
+                b.Property<Guid>("ChannelId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("JoinedAt")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("ChannelId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("ChannelMembers");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Message", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ChannelId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("SenderId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("TopicId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SenderId");
+
+                b.HasIndex("ChannelId", "CreatedAt");
+
+                b.HasIndex("TopicId", "CreatedAt");
+
+                b.ToTable("Messages");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Topic", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ChannelId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsArchived")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedById");
+
+                b.HasIndex("ChannelId", "Title")
+                    .IsUnique();
+
+                b.ToTable("Topics");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Workspace", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("OwnerId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(48)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerId");
+
+                b.HasIndex("Slug")
+                    .IsUnique();
+
+                b.ToTable("Workspaces");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.WorkspaceMember", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("JoinedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("WorkspaceId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("WorkspaceMembers");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -235,6 +398,119 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("ChatRoomDotnet.Models.Channel", b =>
+            {
+                b.HasOne("ChatRoomDotnet.Data.AppUser", "CreatedBy")
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ChatRoomDotnet.Models.Workspace", "Workspace")
+                    .WithMany("Channels")
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("CreatedBy");
+
+                b.Navigation("Workspace");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.ChannelMember", b =>
+            {
+                b.HasOne("ChatRoomDotnet.Models.Channel", "Channel")
+                    .WithMany("Members")
+                    .HasForeignKey("ChannelId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("ChatRoomDotnet.Data.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Channel");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Message", b =>
+            {
+                b.HasOne("ChatRoomDotnet.Models.Channel", "Channel")
+                    .WithMany("Messages")
+                    .HasForeignKey("ChannelId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("ChatRoomDotnet.Data.AppUser", "Sender")
+                    .WithMany()
+                    .HasForeignKey("SenderId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ChatRoomDotnet.Models.Topic", "Topic")
+                    .WithMany("Messages")
+                    .HasForeignKey("TopicId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Channel");
+
+                b.Navigation("Sender");
+
+                b.Navigation("Topic");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Topic", b =>
+            {
+                b.HasOne("ChatRoomDotnet.Models.Channel", "Channel")
+                    .WithMany("Topics")
+                    .HasForeignKey("ChannelId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("ChatRoomDotnet.Data.AppUser", "CreatedBy")
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Channel");
+
+                b.Navigation("CreatedBy");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Workspace", b =>
+            {
+                b.HasOne("ChatRoomDotnet.Data.AppUser", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Owner");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.WorkspaceMember", b =>
+            {
+                b.HasOne("ChatRoomDotnet.Data.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("ChatRoomDotnet.Models.Workspace", "Workspace")
+                    .WithMany("Members")
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+
+                b.Navigation("Workspace");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
             {
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -284,6 +560,27 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Channel", b =>
+            {
+                b.Navigation("Members");
+
+                b.Navigation("Messages");
+
+                b.Navigation("Topics");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Topic", b =>
+            {
+                b.Navigation("Messages");
+            });
+
+        modelBuilder.Entity("ChatRoomDotnet.Models.Workspace", b =>
+            {
+                b.Navigation("Channels");
+
+                b.Navigation("Members");
             });
 #pragma warning restore 612, 618
     }
