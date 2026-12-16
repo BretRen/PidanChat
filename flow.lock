@@ -1,0 +1,14 @@
+{
+  "agents": [
+    "opencode"
+  ],
+  "stack": "api",
+  "packages": [
+    "@adonisjs/auth",
+    "@adonisjs/core",
+    "@adonisjs/lucid",
+    "@adonisjs/session",
+    "@vinejs/vine"
+  ],
+  "exclude": []
+}
