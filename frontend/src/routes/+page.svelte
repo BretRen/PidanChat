@@ -1,3 +1,6 @@
+<svelte:head>
+	<title>ChatRoom</title>
+</svelte:head>
 <!--
 	Static landing page. The layout and visual language follow Pdnode Shorturl's home page,
 	but all auth, data fetching, and interaction code has been intentionally removed.

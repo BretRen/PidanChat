@@ -1,10 +1,11 @@
 <script lang="ts">
 	import Footer from '#lib/components/Footer.svelte';
 	import Header from '#lib/components/Header.svelte';
+	import type { UserData } from './+layout.js';
 
 	import './layout.css';
 
-	let { children } = $props();
+	let { data, children }: { data: UserData; children: any } = $props();
 </script>
 
 <svelte:head>
@@ -16,7 +17,7 @@
 </svelte:head>
 
 <div class="flex min-h-screen min-w-full flex-col">
-	<Header />
+	<Header {data} />
 
 	<main class="flex flex-1 flex-col">
 		{@render children()}

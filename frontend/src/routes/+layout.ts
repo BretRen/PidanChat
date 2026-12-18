@@ -1,4 +1,59 @@
-// The app is a client-rendered SPA served from adapter-static's fallback page.
-// Keep these exports until you deliberately move to SvelteKit server rendering.
 export const prerender = false;
 export const ssr = false;
+
+import { browser } from '$app/env';
+import type { LayoutLoad } from './$types';
+
+interface User {
+	id: string;
+	nickname: string;
+	email: string;
+	initials: string;
+}
+export interface UserData {
+	user?: User;
+	token?: string;
+}
+
+export const load: LayoutLoad = async ({ fetch }): Promise<UserData> => {
+	if (!browser) return {};
+
+	const raw = localStorage.getItem('pdnode_auth_user');
+
+	if (!raw) {
+		console.log('not login yet');
+		return {};
+	}
+
+	let token: string | undefined;
+	try {
+		token = JSON.parse(raw)?.data?.token;
+	} catch {
+		localStorage.removeItem('pdnode_auth_user');
+		console.log('token parse failed');
+		return {};
+	}
+
+	if (!token) return {};
+
+	try {
+		const res = await fetch('/api/v1/account/profile', {
+			headers: {
+				Authorization: `Bearer ${token}`
+			}
+		});
+
+		if (!res.ok) {
+			if (res.status === 401) localStorage.removeItem('pdnode_auth_user');
+			console.log('token no longer work');
+
+			return {};
+		}
+
+		const payload = await res.json();
+		return { user: payload.data, token };
+	} catch {
+		console.log('request current user failed');
+		return {};
+	}
+};
