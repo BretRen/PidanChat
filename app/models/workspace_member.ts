@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon'
-import { belongsTo, beforeCreate } from '@adonisjs/lucid/orm'
+import { belongsTo, beforeCreate, column } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import { WorkspaceMemberSchema } from '#database/schema'
 import { createId } from '#utils/nanoid'
@@ -14,6 +14,9 @@ export default class WorkspaceMember extends WorkspaceMemberSchema {
     member.id ||= createId()
     member.joinedAt ||= DateTime.now()
   }
+
+  @column()
+  declare role: 'owner' | 'admin' | 'member'
 
   @belongsTo(() => Workspace)
   declare workspace: BelongsTo<typeof Workspace>
