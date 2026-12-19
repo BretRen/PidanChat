@@ -86,3 +86,5 @@ export const http = defineConfig({
     sameSite: 'lax',
   },
 })
+
+export const appFrontendUrl = env.get('FRONTEND_URL')
