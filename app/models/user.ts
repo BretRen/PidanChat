@@ -1,3 +1,4 @@
+import { withManagedEmail } from '@adonisplus/persona/email'
 import { UserSchema } from '#database/schema'
 import hash from '@adonisjs/core/services/hash'
 import { compose } from '@adonisjs/core/helpers'
@@ -7,6 +8,7 @@ import { beforeCreate, hasMany } from '@adonisjs/lucid/orm'
 import type { HasMany } from '@adonisjs/lucid/types/relations'
 import { createId, createNickname } from '#utils/nanoid'
 import { NanoidDbAccessTokensProvider } from '#models/concerns/nanoid_db_access_tokens_provider'
+import { NanoidDbEmailTokensProvider } from '#models/concerns/nanoid_db_email_tokens_provider'
 import Channel from '#models/channel'
 import ChannelMember from '#models/channel_member'
 import Message from '#models/message'
@@ -14,11 +16,15 @@ import Topic from '#models/topic'
 import Workspace from '#models/workspace'
 import WorkspaceMember from '#models/workspace_member'
 
-export default class User extends compose(UserSchema, withAuthFinder(hash)) {
+export default class User extends compose(UserSchema, withAuthFinder(hash), withManagedEmail()) {
   static selfAssignPrimaryKey = true
   static accessTokens = new NanoidDbAccessTokensProvider({
     tokenableModel: User,
     table: 'auth_access_tokens',
+  })
+  static emailVerificationTokens = new NanoidDbEmailTokensProvider({
+    tokenableModel: User,
+    table: 'email_verification_tokens',
   })
 
   declare currentAccessToken?: AccessToken

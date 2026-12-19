@@ -64,6 +64,23 @@ export class ChannelSchema extends BaseModel {
   declare workspaceId: string
 }
 
+export class EmailVerificationTokenSchema extends BaseModel {
+  static $columns = ['createdAt', 'email', 'expiresAt', 'hash', 'id', 'tokenableId'] as const
+  $columns = EmailVerificationTokenSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare email: string
+  @column.dateTime()
+  declare expiresAt: DateTime | null
+  @column()
+  declare hash: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare tokenableId: string
+}
+
 export class MessageSchema extends BaseModel {
   static $columns = ['channelId', 'content', 'createdAt', 'id', 'senderId', 'topicId'] as const
   $columns = MessageSchema.$columns
@@ -79,6 +96,17 @@ export class MessageSchema extends BaseModel {
   declare senderId: string
   @column()
   declare topicId: string | null
+}
+
+export class RateLimitSchema extends BaseModel {
+  static $columns = ['expire', 'key', 'points'] as const
+  $columns = RateLimitSchema.$columns
+  @column()
+  declare expire: bigint | number | null
+  @column({ isPrimary: true })
+  declare key: string
+  @column()
+  declare points: number
 }
 
 export class TopicSchema extends BaseModel {
@@ -99,7 +127,7 @@ export class TopicSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'id', 'nickname', 'password', 'updatedAt'] as const
+  static $columns = ['createdAt', 'email', 'id', 'nickname', 'password', 'unverifiedEmail', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -111,6 +139,8 @@ export class UserSchema extends BaseModel {
   declare nickname: string
   @column({ serializeAs: null })
   declare password: string
+  @column()
+  declare unverifiedEmail: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }

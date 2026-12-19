@@ -1,6 +1,7 @@
 import { AccessToken, DbAccessTokensProvider } from '@adonisjs/auth/access_tokens'
 import type { LucidModel } from '@adonisjs/lucid/types/model'
 import { createId } from '#utils/nanoid'
+import type { QueryClientContract } from '@adonisjs/lucid/types/database'
 
 /**
  * Adonis' database access-token provider expects the database to generate
@@ -14,7 +15,8 @@ export class NanoidDbAccessTokensProvider<
   async create(
     user: InstanceType<TokenableModel>,
     abilities: string[] = ['*'],
-    options?: { name?: string; expiresIn?: string | number }
+    options?: { name?: string; expiresIn?: string | number },
+    client?: QueryClientContract
   ): Promise<AccessToken> {
     if (!user.$primaryKeyValue) {
       throw new Error(
@@ -22,7 +24,7 @@ export class NanoidDbAccessTokensProvider<
       )
     }
 
-    const db = await this.getDb()
+    const db = client ?? (await this.getDb())
     const transientToken = AccessToken.createTransientToken(
       user.$primaryKeyValue,
       this.tokenSecretLength,
