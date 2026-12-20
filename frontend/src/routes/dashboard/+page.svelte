@@ -1,8 +1,10 @@
 <script lang="ts">
+	import ResendVerificationEmailAlert from '#lib/components/ResendVerificationEmailAlert.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	let isVerified = $derived(data.user?.unverifiedEmail === null);
 	$effect(() => {
 		if (!data.user || !data.token) {
 			window.location.href = '/login';
@@ -18,7 +20,9 @@
 			<p class="mt-1 text-sm text-base-content/70">View your workspaces</p>
 		</div>
 
-		<button class="btn btn-primary"> Create Workspace </button>
+		<button class="btn btn-primary" disabled={!isVerified}> Create Workspace </button>
 	</div>
+	<ResendVerificationEmailAlert user={data.user} token={data.token!} />
+
 	<div class="min-h-40 overflow-x-auto rounded-2xl bg-base-200 shadow-sm"></div>
 </div>
