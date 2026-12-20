@@ -1,5 +1,8 @@
 <script lang="ts">
-	import type { ErrorData } from '#lib/errors.ts';
+	import type { PageProps } from './$types';
+	import { resolve } from '$app/paths';
+	import { apiErrorMessage } from '#lib/errors.ts';
+	import { invalidate } from '$app/navigation';
 
 	let email = $state('');
 	let password = $state('');
@@ -8,12 +11,9 @@
 	let errorMessage = $state('');
 	let isSuccess = $state(false);
 
-	let errorsData = $state<ErrorData[]>();
-
-	let { data }: any = $props();
+	let { data }: PageProps = $props();
 
 	$effect(() => {
-		console.log('page data:', data);
 		if (data.user && !isSuccess) {
 			isLoading = true;
 			errorMessage = 'You already logged!';
@@ -35,6 +35,7 @@
 			const res = await fetch('/api/v1/auth/login', {
 				method: 'POST',
 				headers: {
+					Accept: 'application/json',
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify({
@@ -43,21 +44,19 @@
 				})
 			});
 
-			const data = await res.json();
-
 			if (!res.ok) {
-				const errors = data.errors as ErrorData[];
-				console.log(errors);
-
-				errorsData = errors;
+				errorMessage = await apiErrorMessage(res);
 				return;
 			}
+			const data = await res.json();
 			localStorage.setItem('pdnode_auth_user', JSON.stringify(data));
 			isSuccess = true;
-			errorsData = undefined;
 			errorMessage = '';
-		} catch (err: any) {
-			errorMessage = 'Registration failed: Unknown Error';
+
+			await invalidate('app:profile');
+			window.location.href = '/dashboard';
+		} catch {
+			errorMessage = 'Unable to complete the request. Please try again.';
 		} finally {
 			isLoading = false;
 		}
@@ -91,30 +90,7 @@
 							d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
 						/>
 					</svg>
-					<span>{errorMessage}</span>
-				</div>
-			{/if}
-
-			{#if errorsData}
-				<div role="alert" class="alert alert-soft py-2.5 text-sm alert-error">
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-5 w-5 shrink-0 stroke-current"
-						fill="none"
-						viewBox="0 0 24 24"
-					>
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-width="2"
-							d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-						/>
-					</svg>
-					<span>
-						{#each errorsData.filter((t) => t.field !== 'passwordConfirmation') as e}
-							<p>{e.message}</p>
-						{/each}
-					</span>
+					<span class="whitespace-pre-line">{errorMessage}</span>
 				</div>
 			{/if}
 
@@ -135,7 +111,7 @@
 					</svg>
 					<span>
 						Welcome! You have successfully login, please head to the <a
-							href="/dashboard"
+							href={resolve('/dashboard')}
 							class="link"
 						>
 							Dashboard
@@ -189,7 +165,7 @@
 
 			<p class="text-center text-sm text-base-content/80">
 				Don't have an account yet?
-				<a href="/register" class="link font-medium link-primary"> Register</a>
+				<a href={resolve('/register')} class="link font-medium link-primary"> Register</a>
 			</p>
 		</div>
 	</div>
