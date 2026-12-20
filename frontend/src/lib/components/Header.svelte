@@ -1,8 +1,39 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { UserData } from '../../routes/+layout';
+	import AvatarDropdown, { type MenuItem } from '#lib/components/AvatarDropdown.svelte';
+	import { apiErrorMessage } from '#lib/errors.ts';
+	import { toast } from '#lib/toast.svelte.ts';
 
 	let { data }: { data: UserData } = $props();
+
+	const menuItems: MenuItem[] = [
+		{ id: 'profile', label: 'Profile', href: '/settings/profile' },
+		{
+			id: 'copy-id',
+			label: 'Copy User ID',
+			dividerBefore: true,
+			onclick: () => navigator.clipboard?.writeText(data.user?.id ?? 'unknown')
+		}
+	];
+
+	async function logout() {
+		const res = await fetch('/api/v1/account/logout', {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				Authorization: `Bearer ${data.token}`
+			}
+		});
+
+		if (res.ok || res.status === 401) {
+			localStorage.removeItem('pdnode_auth_user');
+			window.location.href = '/login';
+			return;
+		}
+
+		toast.error(await apiErrorMessage(res));
+	}
 </script>
 
 <header class="navbar bg-base-100 shadow-sm">
@@ -15,6 +46,13 @@
 		<ul class="menu menu-horizontal flex-row items-center gap-2 px-1">
 			{#if data.user || data.token}
 				<li><a class="btn btn-ghost" href={resolve('/dashboard')}>Dashboard</a></li>
+				<AvatarDropdown
+					id={data.user?.id ?? 'unknown'}
+					name={data.user?.nickname ?? 'unknown'}
+					subtitle={data.user?.email}
+					items={menuItems}
+					onLogout={logout}
+				/>
 			{:else}
 				<li><a class="btn btn-ghost" href={resolve('/login')}>Login</a></li>
 				<li><a class="btn btn-primary" href={resolve('/register')}>Register</a></li>

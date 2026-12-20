@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Footer from '#lib/components/Footer.svelte';
 	import Header from '#lib/components/Header.svelte';
+	import ToastHost from '#lib/components/ToastHost.svelte';
 	import type { UserData } from './+layout.js';
 
 	import './layout.css';
@@ -25,3 +26,5 @@
 
 	<Footer />
 </div>
+
+<ToastHost />
