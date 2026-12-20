@@ -1,6 +1,9 @@
 <script lang="ts">
-	import type { ErrorData } from '#lib/errors.ts';
+	import NewPasswordField from '#lib/components/NewPasswordField.svelte';
+	import type { PageProps } from './$types';
+	import { apiErrorMessage } from '#lib/errors.ts';
 	import { resolve } from '$app/paths';
+	import { invalidate } from '$app/navigation';
 
 	let name = $state('');
 	let email = $state('');
@@ -14,12 +17,9 @@
 
 	let passwordsMatch = $derived(confirmPassword === '' || password === confirmPassword);
 
-	let errorsData = $state<ErrorData[]>();
-
-	let { data }: any = $props();
+	let { data }: PageProps = $props();
 
 	$effect(() => {
-		console.log('page data:', data);
 		if (data.user && !isSuccess) {
 			isLoading = true;
 			errorMessage = 'You already logged!';
@@ -47,6 +47,7 @@
 			const res = await fetch('/api/v1/auth/signup', {
 				method: 'POST',
 				headers: {
+					Accept: 'application/json',
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify({
@@ -57,21 +58,19 @@
 				})
 			});
 
-			const data = await res.json();
-
 			if (!res.ok) {
-				const errors = data.errors as ErrorData[];
-				console.log(errors);
-
-				errorsData = errors;
+				errorMessage = await apiErrorMessage(res);
 				return;
 			}
+			const data = await res.json();
 			localStorage.setItem('pdnode_auth_user', JSON.stringify(data));
 			isSuccess = true;
 			errorMessage = '';
-			errorsData = undefined;
-		} catch (err: any) {
-			errorMessage = 'Registration failed: Unknown Error';
+
+			await invalidate('app:profile');
+			window.location.href = '/dashboard';
+		} catch {
+			errorMessage = 'Unable to complete the request. Please try again.';
 		} finally {
 			isLoading = false;
 		}
@@ -107,30 +106,7 @@
 							d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
 						/>
 					</svg>
-					<span>{errorMessage}</span>
-				</div>
-			{/if}
-
-			{#if errorsData}
-				<div role="alert" class="alert alert-soft py-2.5 text-sm alert-error">
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-5 w-5 shrink-0 stroke-current"
-						fill="none"
-						viewBox="0 0 24 24"
-					>
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-width="2"
-							d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-						/>
-					</svg>
-					<span>
-						{#each errorsData.filter((t) => t.field !== 'passwordConfirmation') as e}
-							<p>{e.message}</p>
-						{/each}
-					</span>
+					<span class="whitespace-pre-line">{errorMessage}</span>
 				</div>
 			{/if}
 
@@ -183,17 +159,7 @@
 						/>
 					</fieldset>
 
-					<fieldset class="fieldset">
-						<legend class="fieldset-legend">Password</legend>
-						<input
-							type="password"
-							bind:value={password}
-							placeholder="At least 8 characters"
-							class="input-bordered input w-full"
-							required
-							minlength="8"
-						/>
-					</fieldset>
+					<NewPasswordField bind:value={password} />
 
 					<fieldset class="fieldset">
 						<legend class="fieldset-legend">Confirm Password</legend>
