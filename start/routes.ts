@@ -33,13 +33,13 @@ router
       .group(() => {
         router.get('profile', [controllers.Profile, 'show'])
         router.put('profile', [controllers.Profile, 'update'])
-        router.put('password', [controllers.AccountPassword, 'update'])
+        router.put('password', [controllers.AccountPassword, 'update']).as('password.update')
 
         router.post('email-verifications', [controllers.EmailVerifications, 'store'])
         router.post('logout', [controllers.AccessTokens, 'destroy'])
       })
       .prefix('account')
-      .as('profile')
+      .as('account')
       .use(middleware.auth())
     router
       .group(() => {
@@ -50,7 +50,6 @@ router
         router.delete(':id', [controllers.Workspaces, 'destroy'])
       })
       .prefix('workspaces')
-      .as('workspaces')
       .use(middleware.auth())
       .use(middleware.verifiedAccount())
   })

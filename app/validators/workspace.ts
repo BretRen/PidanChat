@@ -6,7 +6,7 @@ export const createWorkspaceValidator = vine.create({
     .string()
     .trim()
     .minLength(3)
-    .maxLength(50)
+    .maxLength(48)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
 })
 

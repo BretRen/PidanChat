@@ -60,7 +60,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/access_tokens_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'profile.profile.show': {
+  'account.profile.show': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/account/profile'
     types: {
@@ -73,7 +73,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['show']>>>
     }
   }
-  'profile.profile.update': {
+  'account.profile.update': {
     methods: ["PUT"]
     pattern: '/api/v1/account/profile'
     types: {
@@ -86,7 +86,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'profile.account_password.update': {
+  'account.password.update': {
     methods: ["PUT"]
     pattern: '/api/v1/account/password'
     types: {
@@ -99,7 +99,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account_password_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'profile.email_verifications.store': {
+  'account.email_verifications.store': {
     methods: ["POST"]
     pattern: '/api/v1/account/email-verifications'
     types: {
@@ -112,7 +112,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/email_verifications_controller').default['store']>>>
     }
   }
-  'profile.access_tokens.destroy': {
+  'account.access_tokens.destroy': {
     methods: ["POST"]
     pattern: '/api/v1/account/logout'
     types: {
@@ -125,7 +125,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/access_tokens_controller').default['destroy']>>>
     }
   }
-  'workspaces.workspaces.index': {
+  'workspaces.index': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/workspaces'
     types: {
@@ -138,7 +138,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['index']>>>
     }
   }
-  'workspaces.workspaces.store': {
+  'workspaces.store': {
     methods: ["POST"]
     pattern: '/api/v1/workspaces'
     types: {
@@ -151,7 +151,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'workspaces.workspaces.show': {
+  'workspaces.show': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/workspaces/:id'
     types: {
@@ -164,7 +164,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['show']>>>
     }
   }
-  'workspaces.workspaces.update': {
+  'workspaces.update': {
     methods: ["PATCH"]
     pattern: '/api/v1/workspaces/:id'
     types: {
@@ -177,7 +177,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'workspaces.workspaces.destroy': {
+  'workspaces.destroy': {
     methods: ["DELETE"]
     pattern: '/api/v1/workspaces/:id'
     types: {

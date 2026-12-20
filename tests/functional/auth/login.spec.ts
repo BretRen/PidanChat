@@ -9,7 +9,7 @@ test.group('Login', (group) => {
     const user = await UserFactory.apply('verified').create()
 
     const response = await client.visit('auth.access_tokens.store').json({
-      email: user.email,
+      email: user.email.toUpperCase(),
       password: 'Corr3ct-Horse-Battery-Staple!',
     })
 
@@ -49,7 +49,7 @@ test.group('Login', (group) => {
     }
 
     const logoutResponse = await client
-      .visit('profile.access_tokens.destroy')
+      .visit('account.access_tokens.destroy')
       .header('Authorization', `Bearer ${loginData.token}`)
 
     logoutResponse.assertStatus(204)

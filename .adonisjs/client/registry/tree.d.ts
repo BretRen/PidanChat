@@ -16,28 +16,26 @@ export interface ApiDefinition {
       store: typeof routes['auth.access_tokens.store']
     }
   }
-  profile: {
+  account: {
     profile: {
-      show: typeof routes['profile.profile.show']
-      update: typeof routes['profile.profile.update']
+      show: typeof routes['account.profile.show']
+      update: typeof routes['account.profile.update']
     }
-    accountPassword: {
-      update: typeof routes['profile.account_password.update']
+    password: {
+      update: typeof routes['account.password.update']
     }
     emailVerifications: {
-      store: typeof routes['profile.email_verifications.store']
+      store: typeof routes['account.email_verifications.store']
     }
     accessTokens: {
-      destroy: typeof routes['profile.access_tokens.destroy']
+      destroy: typeof routes['account.access_tokens.destroy']
     }
   }
   workspaces: {
-    workspaces: {
-      index: typeof routes['workspaces.workspaces.index']
-      store: typeof routes['workspaces.workspaces.store']
-      show: typeof routes['workspaces.workspaces.show']
-      update: typeof routes['workspaces.workspaces.update']
-      destroy: typeof routes['workspaces.workspaces.destroy']
-    }
+    index: typeof routes['workspaces.index']
+    store: typeof routes['workspaces.store']
+    show: typeof routes['workspaces.show']
+    update: typeof routes['workspaces.update']
+    destroy: typeof routes['workspaces.destroy']
   }
 }

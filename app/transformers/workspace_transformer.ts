@@ -1,10 +1,11 @@
+import type WorkspaceMember from '#models/workspace_member'
 import type Workspace from '#models/workspace'
 import { BaseTransformer } from '@adonisjs/core/transformers'
 
 export default class WorkspaceTransformer extends BaseTransformer<Workspace> {
-  #role?: 'owner' | 'admin' | 'member'
+  #role?: WorkspaceMember['role']
 
-  constructor(resource: Workspace, role?: 'owner' | 'admin' | 'member') {
+  constructor(resource: Workspace, role?: WorkspaceMember['role']) {
     super(resource)
     this.#role = role
   }
@@ -12,7 +13,7 @@ export default class WorkspaceTransformer extends BaseTransformer<Workspace> {
   toObject() {
     return {
       ...this.pick(this.resource, ['id', 'name', 'slug', 'ownerId', 'createdAt']),
-      role: this.#role,
+      role: this.#role ?? (this.resource.$extras.viewer_role as WorkspaceMember['role']),
     }
   }
 }

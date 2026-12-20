@@ -8,7 +8,7 @@ test.group('Change Password', (group) => {
   test('changes the password with the correct current password', async ({ client }) => {
     const user = await UserFactory.apply('verified').create()
 
-    const response = await client.visit('profile.account_password.update').loginAs(user).json({
+    const response = await client.visit('account.password.update').loginAs(user).json({
       currentPassword: 'Corr3ct-Horse-Battery-Staple!',
       password: 'N3w-Purple-Monkey-Dishwasher!',
       passwordConfirmation: 'N3w-Purple-Monkey-Dishwasher!',
@@ -20,7 +20,7 @@ test.group('Change Password', (group) => {
   test('rejects with a wrong current password', async ({ client }) => {
     const user = await UserFactory.apply('verified').create()
 
-    const response = await client.visit('profile.account_password.update').loginAs(user).json({
+    const response = await client.visit('account.password.update').loginAs(user).json({
       currentPassword: 'wrongpassword',
       password: 'N3w-Purple-Monkey-Dishwasher!',
       passwordConfirmation: 'N3w-Purple-Monkey-Dishwasher!',

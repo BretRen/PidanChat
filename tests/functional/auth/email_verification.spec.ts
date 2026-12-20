@@ -32,7 +32,7 @@ test.group('Email Verification', (group) => {
 
     using mailFake = mail.fake()
 
-    const response = await client.visit('profile.email_verifications.store').loginAs(user)
+    const response = await client.visit('account.email_verifications.store').loginAs(user)
 
     response.assertStatus(204)
     mailFake.mails.assertQueued(AccountActivationProvision)

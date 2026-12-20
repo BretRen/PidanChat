@@ -13,10 +13,10 @@ export default class WorkspacesController {
   async index({ auth, serialize }: HttpContext) {
     const user = auth.getUserOrFail()
     const workspaces = await Workspace.query()
-      .whereHas('members', (m) => {
-        m.where('user_id', user.id)
-      })
-      .orderBy('created_at', 'desc')
+      .join('workspace_members', 'workspace_members.workspace_id', 'workspaces.id')
+      .where('workspace_members.user_id', user.id)
+      .select('workspaces.*', 'workspace_members.role as viewer_role')
+      .orderBy('workspaces.created_at', 'desc')
 
     return serialize(WorkspaceTransformer.transform(workspaces))
   }
@@ -104,16 +104,14 @@ export default class WorkspacesController {
       .whereIn('role', ['owner', 'admin'])
       .first()
     if (!member) {
-      return response.notFound({
-        message: "Not found the workspace or you don't have permission to modify it",
-      })
+      return response.notFound({ message: 'Workspace not found' })
     }
 
     const workspace = await Workspace.findOrFail(workspaceId)
     workspace.name = payload.name
     await workspace.save()
 
-    return serialize(WorkspaceTransformer.transform(workspace))
+    return serialize(WorkspaceTransformer.transform(workspace, member.role))
   }
 
   /**
@@ -129,9 +127,7 @@ export default class WorkspacesController {
       .where('role', 'owner')
       .first()
     if (!member) {
-      return response.notFound({
-        message: "Not found the workspace or you don't have permisstion to modify it",
-      })
+      return response.notFound({ message: 'Workspace not found' })
     }
 
     const workspace = await Workspace.findOrFail(workspaceId)

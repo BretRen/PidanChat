@@ -46,8 +46,6 @@ export default class ProfileController {
       )
     }
 
-    return serialize({
-      user: UserTransformer.transform(lockedUser),
-    })
+    return serialize(UserTransformer.transform(lockedUser))
   }
 }

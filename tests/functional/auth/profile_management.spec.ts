@@ -10,7 +10,7 @@ test.group('Profile Management', (group) => {
   test('returns the authenticated user', async ({ client }) => {
     const user = await UserFactory.apply('verified').create()
 
-    const response = await client.visit('profile.profile.show').loginAs(user)
+    const response = await client.visit('account.profile.show').loginAs(user)
 
     response.assertStatus(200)
     response.assertBodyContains({ data: { id: user.id, email: user.email } })
@@ -21,13 +21,13 @@ test.group('Profile Management', (group) => {
 
     using mailFake = mail.fake()
 
-    const response = await client.visit('profile.profile.update').loginAs(user).json({
+    const response = await client.visit('account.profile.update').loginAs(user).json({
       nickname: 'Updated Name',
       email: user.email,
     })
 
     response.assertStatus(200)
-    response.assertBodyContains({ data: { user: { nickname: 'Updated Name' } } })
+    response.assertBodyContains({ data: { nickname: 'Updated Name' } })
     mailFake.mails.assertNoneQueued()
   })
 
@@ -36,14 +36,14 @@ test.group('Profile Management', (group) => {
 
     using mailFake = mail.fake()
 
-    const response = await client.visit('profile.profile.update').loginAs(user).json({
+    const response = await client.visit('account.profile.update').loginAs(user).json({
       nickname: user.nickname,
       email: 'newemail@example.com',
     })
 
     response.assertStatus(200)
     response.assertBodyContains({
-      data: { user: { unverifiedEmail: 'newemail@example.com' } },
+      data: { unverifiedEmail: 'newemail@example.com' },
     })
     mailFake.mails.assertQueued(EmailChangeProvision)
   })
@@ -56,7 +56,7 @@ test.group('Profile Management', (group) => {
 
     using mailFake = mail.fake()
 
-    const response = await client.visit('profile.profile.update').loginAs(user).json({
+    const response = await client.visit('account.profile.update').loginAs(user).json({
       nickname: user.nickname,
       email: 'newemail@example.com',
     })
@@ -75,13 +75,13 @@ test.group('Profile Management', (group) => {
 
     using mailFake = mail.fake()
 
-    const response = await client.visit('profile.profile.update').loginAs(user).json({
+    const response = await client.visit('account.profile.update').loginAs(user).json({
       nickname: user.nickname,
       email: user.email,
     })
 
     response.assertStatus(200)
-    assert.isNull(response.body().data.user.unverifiedEmail)
+    assert.isNull(response.body().data.unverifiedEmail)
     mailFake.mails.assertNoneQueued()
   })
 
@@ -89,7 +89,7 @@ test.group('Profile Management', (group) => {
     const user = await UserFactory.merge({ unverifiedEmail: 'pending@example.com' }).create()
     await user.createEmailVerificationToken()
 
-    const response = await client.visit('profile.profile.update').loginAs(user).json({
+    const response = await client.visit('account.profile.update').loginAs(user).json({
       nickname: user.nickname,
       email: user.email,
     })
