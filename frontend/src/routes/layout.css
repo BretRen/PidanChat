@@ -4,3 +4,17 @@
 		light --default,
 		dark --prefersdark;
 }
+
+/* Keep the composer in view while the channel list and message history scroll. */
+div:has(> main > .workspace-chat) {
+	height: 100dvh;
+	min-height: 0;
+}
+
+main:has(> .workspace-chat) {
+	min-height: 0;
+}
+
+main:has(> .workspace-chat) + footer {
+	display: none;
+}

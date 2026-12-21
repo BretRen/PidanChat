@@ -2,11 +2,14 @@
 	import Footer from '#lib/components/Footer.svelte';
 	import Header from '#lib/components/Header.svelte';
 	import ToastHost from '#lib/components/ToastHost.svelte';
-	import type { UserData } from './+layout.js';
+	import { page } from '$app/state';
+	import type { LayoutProps } from './$types';
 
 	import './layout.css';
 
-	let { data, children }: { data: UserData; children: any } = $props();
+	let { data, children }: LayoutProps = $props();
+
+	let isWorkspace = $derived(page.url.pathname.startsWith('/workspaces/'));
 </script>
 
 <svelte:head>
@@ -17,14 +20,18 @@
 	/>
 </svelte:head>
 
-<div class="flex min-h-screen min-w-full flex-col">
-	<Header {data} />
+<div class="flex min-h-dvh flex-col">
+	{#if !isWorkspace}
+		<Header {data} />
+	{/if}
 
-	<main class="flex flex-1 flex-col">
+	<main class="flex min-h-0 flex-1 flex-col">
 		{@render children()}
 	</main>
 
-	<Footer />
+	{#if !isWorkspace}
+		<Footer />
+	{/if}
 </div>
 
 <ToastHost />
