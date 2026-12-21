@@ -89,3 +89,7 @@ runners and restrict who can edit workflows, push tags and dispatch jobs.
    set WEB_PORT if necessary and enable CHATROOM_DEPLOY=true. The host builds
    SHA-tagged images using its own cache, runs migrations and probes the API
    and homepage. Failed probes do not roll back containers or migrations.
+
+## Public demo
+
+See the [isolated hourly demo](../deploy/demo/README.md) for two shared accounts, a disposable SQLite database and the systemd timer.
