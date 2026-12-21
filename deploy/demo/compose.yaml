@@ -1,0 +1,50 @@
+name: chatroom-demo
+services:
+  api:
+    image: git.pdnode.com/pdnode/chatroom-api:0.1.4
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      TZ: UTC
+      PORT: "3333"
+      HOST: 0.0.0.0
+      LOG_LEVEL: error
+      APP_URL: ${DEMO_URL:-http://localhost:18088}
+      FRONTEND_URL: ${DEMO_URL:-http://localhost:18088}
+      SESSION_DRIVER: cookie
+      DB_DATABASE: demo.sqlite3
+      LIMITER_STORE: database
+      MAIL_MAILER: smtp
+      MAIL_FROM_NAME: Demo
+      MAIL_FROM_ADDRESS: demo@example.com
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      SMTP_USERNAME: disabled
+      SMTP_PASSWORD: disabled
+    tmpfs:
+      - /app/tmp:rw,nosuid,nodev,noexec,size=128m,uid=1000,gid=1000,mode=0700
+    volumes:
+      - ./seed.mjs:/app/seed.mjs:ro
+    command:
+      - sh
+      - -ec
+      - |
+        export APP_KEY="$$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"
+        node ace migration:run --force
+        node seed.mjs
+        exec node bin/server.js
+    networks: [demo]
+  web:
+    image: git.pdnode.com/pdnode/chatroom-web:0.1.4
+    restart: unless-stopped
+    depends_on: [api]
+    volumes:
+      - ./demo.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./welcome.html:/usr/share/nginx/html/welcome.html:ro
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-18088}:80"
+    networks: [demo, edge]
+networks:
+  demo:
+    internal: true
+  edge: {}
