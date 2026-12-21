@@ -1,11 +1,4 @@
-export type ToastVariant = 'info' | 'success' | 'warning' | 'error';
-
-export interface ToastItem {
-	id: string;
-	message: string;
-	variant: ToastVariant;
-	duration: number;
-}
+import type { ToastItem, ToastVariant } from '#lib/type.ts';
 
 class ToastStore {
 	items = $state<ToastItem[]>([]);

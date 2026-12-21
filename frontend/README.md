@@ -1,6 +1,6 @@
 # ChatRoom frontend
 
-A SvelteKit (SPA) + Tailwind CSS + DaisyUI landing-page scaffold. The page structure and DaisyUI
+A static SvelteKit SPA using Tailwind CSS and DaisyUI. The page structure and DaisyUI
 styling are based on [Pdnode Shorturl](https://git.pdnode.com/Pdnode/shorturl); see `NOTICE.md` and
 `LICENSE` for the AGPL-3.0 attribution.
 
@@ -23,17 +23,26 @@ pnpm lint
 pnpm build
 ```
 
-## What is intentionally missing
+## SPA deployment
 
-This is a visual skeleton, not a working auth or chat client. The following were removed or never
-added:
+The root layout disables SSR and prerendering. The static adapter in
+`vite.config.ts` emits `build/index.html` and client assets. Deploy the contents of
+`build/` to a static host. No SvelteKit application server is required in production.
 
-- login/register behavior and auth state
-- API calls, token storage, profile editing, and logout
-- SSE transport, subscriptions, and message handling
-- theme toggle persistence (DaisyUI still follows the OS color-scheme preference)
-- forms, data tables, and other business interactions
+Apply routing rules in this order:
 
-`/login` and `/register` exist as static placeholder pages with no form or API call. Replace their
-content when you add authentication. Edit `src/routes/+page.svelte` for the landing content and
-`src/lib/components/Header.svelte` / `Footer.svelte` for the shell.
+1. Forward `/api/*` to AdonisJS, preserving the path, method, authorization header and
+   response status. Never replace API errors with the SPA shell.
+2. Serve existing assets directly. Missing assets under `/_app/` should return 404.
+3. Fall back to `/index.html` for browser navigation, including a refresh on
+   `/workspaces/<id>` and email links to `/verify-email?token=...`. Preserve the URL.
+
+The Vite development proxy does not ship with the static files. Set the API's
+`FRONTEND_URL` to the public web origin for verification links. Verify direct page
+loads and an API 404 independently after deployment.
+
+Use universal `+layout.ts` and `+page.ts` loaders for browser data and SvelteKit
+navigation for internal transitions. Keep request-time server handlers, secrets,
+authentication checks and tenant authorization in AdonisJS. The current bearer
+token is shared by same-origin tabs through localStorage. Use separate browser
+profiles when testing two accounts.

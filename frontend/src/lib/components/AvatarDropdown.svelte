@@ -1,15 +1,7 @@
 <script lang="ts">
-	import { getAvatarColorClass, getFirstLetter } from '#lib/avatar.ts';
+	import Avatar from './Avatar.svelte';
 
-	export interface MenuItem {
-		id: string;
-		label: string;
-		href?: string;
-		danger?: boolean;
-		disabled?: boolean;
-		dividerBefore?: boolean;
-		onclick?: () => void;
-	}
+	import type { MenuItem } from '#lib/type.ts';
 
 	interface Props {
 		id: string;
@@ -19,6 +11,7 @@
 		items?: MenuItem[];
 		align?: 'start' | 'end';
 		sizeClass?: string;
+		round?: string;
 		onLogout?: () => void;
 	}
 
@@ -30,21 +23,11 @@
 		items = [],
 		align = 'end',
 		sizeClass = 'w-10',
+		round = 'rounded-full',
 		onLogout
 	}: Props = $props();
 
 	let detailsEl = $state<HTMLDetailsElement | null>(null);
-	let imgFailed = $state(false);
-
-	let initial = $derived(getFirstLetter(name));
-	let colorClass = $derived(getAvatarColorClass(id));
-	let showImage = $derived(Boolean(avatarUrl) && !imgFailed);
-
-	$effect(() => {
-		avatarUrl;
-		imgFailed = false;
-	});
-
 	function closeMenu() {
 		if (detailsEl) detailsEl.open = false;
 	}
@@ -79,24 +62,10 @@
 
 <details bind:this={detailsEl} class="dropdown {align === 'end' ? 'dropdown-end' : ''}">
 	<summary
-		class="btn btn-circle cursor-pointer list-none border-0 bg-transparent p-0 shadow-none hover:bg-base-200/60"
+		class="btn h-auto min-h-0 {round} cursor-pointer list-none border-0 bg-transparent p-0 shadow-none hover:bg-base-200/60"
 		aria-label="User menu"
 	>
-		<div class="avatar {showImage ? '' : 'avatar-placeholder'}">
-			<div class="{sizeClass} rounded-full {showImage ? '' : colorClass} ring-1 ring-base-300/60">
-				{#if showImage}
-					<img
-						src={avatarUrl}
-						alt={name}
-						onerror={() => {
-							imgFailed = true;
-						}}
-					/>
-				{:else}
-					<span class="text-sm font-semibold select-none">{initial}</span>
-				{/if}
-			</div>
-		</div>
+		<Avatar {id} {name} {avatarUrl} {sizeClass} {round} />
 	</summary>
 
 	<ul

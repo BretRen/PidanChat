@@ -8,11 +8,8 @@ export default defineConfig({
 		tailwindcss(),
 		sveltekit({
 			adapter: adapter({
-				pages: 'build',
-				assets: 'build',
-				fallback: 'index.html',
-				precompress: false,
-				strict: false
+				// Serve this shell for client-side routes, including direct workspace links.
+				fallback: 'index.html'
 			})
 		})
 	],

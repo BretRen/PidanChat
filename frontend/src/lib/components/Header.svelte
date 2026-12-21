@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import type { UserData } from '../../routes/+layout';
-	import AvatarDropdown, { type MenuItem } from '#lib/components/AvatarDropdown.svelte';
+	import type { MenuItem, UserData } from '#lib/type.ts';
+	import AvatarDropdown from '#lib/components/AvatarDropdown.svelte';
 	import { apiErrorMessage } from '#lib/errors.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 
@@ -28,7 +29,7 @@
 
 		if (res.ok || res.status === 401) {
 			localStorage.removeItem('pdnode_auth_user');
-			window.location.href = '/login';
+			await goto(resolve('/login'), { replaceState: true, invalidateAll: true });
 			return;
 		}
 

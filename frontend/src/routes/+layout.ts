@@ -3,19 +3,8 @@ export const ssr = false;
 
 import { apiErrorMessage } from '#lib/errors.ts';
 import { browser } from '$app/env';
+import type { ApiResponse, User, UserData } from '#lib/type.ts';
 import type { LayoutLoad } from './$types';
-
-export interface User {
-	id: string;
-	nickname: string;
-	email: string;
-	unverifiedEmail: string | null;
-	initials: string;
-}
-export interface UserData {
-	user?: User;
-	token?: string;
-}
 
 export const load: LayoutLoad = async ({ fetch, depends }): Promise<UserData> => {
 	if (!browser) return {};
@@ -54,7 +43,7 @@ export const load: LayoutLoad = async ({ fetch, depends }): Promise<UserData> =>
 			return {};
 		}
 
-		const payload = await res.json();
+		const payload: ApiResponse<User> = await res.json();
 		return { user: payload.data, token };
 	} catch {
 		console.log('request current user failed');

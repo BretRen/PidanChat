@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { toast, type ToastVariant } from '#lib/toast.svelte.ts';
+	import type { ToastVariant } from '#lib/type.ts';
+	import { toast } from '#lib/toast.svelte.ts';
 
 	const variantClass: Record<ToastVariant, string> = {
 		info: 'alert-info',

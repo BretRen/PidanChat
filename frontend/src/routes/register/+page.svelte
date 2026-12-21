@@ -1,9 +1,10 @@
 <script lang="ts">
 	import NewPasswordField from '#lib/components/NewPasswordField.svelte';
+	import type { ApiResponse, AuthData } from '#lib/type.ts';
 	import type { PageProps } from './$types';
 	import { apiErrorMessage } from '#lib/errors.ts';
 	import { resolve } from '$app/paths';
-	import { invalidate } from '$app/navigation';
+	import { goto } from '$app/navigation';
 
 	let name = $state('');
 	let email = $state('');
@@ -62,13 +63,12 @@
 				errorMessage = await apiErrorMessage(res);
 				return;
 			}
-			const data = await res.json();
+			const data: ApiResponse<AuthData> = await res.json();
 			localStorage.setItem('pdnode_auth_user', JSON.stringify(data));
 			isSuccess = true;
 			errorMessage = '';
 
-			await invalidate('app:profile');
-			window.location.href = '/dashboard';
+			await goto(resolve('/dashboard'), { replaceState: true, invalidateAll: true });
 		} catch {
 			errorMessage = 'Unable to complete the request. Please try again.';
 		} finally {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { apiErrorMessage } from '#lib/errors.ts';
-	import type { User } from '../../routes/+layout';
+	import type { User } from '#lib/type.ts';
 
 	let { user, token }: { user?: User; token: string } = $props();
 
