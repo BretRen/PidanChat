@@ -1,0 +1,35 @@
+name: chatroom-image-runner
+services:
+  engine:
+    image: docker:29-dind
+    restart: unless-stopped
+    privileged: true
+    command: ["dockerd", "--host=unix:///run/chatroom/docker.sock"]
+    healthcheck:
+      test: ["CMD", "docker", "-H", "unix:///run/chatroom/docker.sock", "info"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    volumes:
+      - socket:/run/chatroom
+      - engine-data:/var/lib/docker
+      - containerd-data:/var/lib/containerd
+
+  runner:
+    image: data.forgejo.org/forgejo/runner:13
+    restart: unless-stopped
+    user: root
+    depends_on:
+      engine:
+        condition: service_healthy
+    command: ["forgejo-runner", "daemon", "--config", "/config.yml"]
+    volumes:
+      - socket:/run/chatroom
+      - runner-data:/data
+      - ./config.yml:/config.yml:ro
+
+volumes:
+  socket:
+  engine-data:
+  containerd-data:
+  runner-data:

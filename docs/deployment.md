@@ -65,9 +65,11 @@ runners and restrict who can edit workflows, push tags and dispatch jobs.
    source. Main pushes do not publish images. Each
    fresh job installs locked dependencies without a shared private cache.
 3. Protect v* tags. Set REGISTRY_TOKEN (write:package) for Pdnode, or set
-   REGISTRY_USER for another authorized account. The image job uses the docker
-   label by default. It needs an isolated Docker daemon with Buildx reachable
-   from the job container. Set IMAGE_RUNNER to a dedicated label if necessary.
+   REGISTRY_USER for another authorized account. Images require a dedicated
+   repository runner labelled `chatroom-images`. See [Compose](../deploy/image-runner/compose.yaml)
+   and [runner configuration](../deploy/image-runner/config.example.yml). Copy the
+   example to config.yml outside the checkout and enter the repository runner
+   credentials. Keep the privileged DinD engine isolated from untrusted jobs.
    Avoid mounting a production Docker socket on global runners.
    Push a reviewed tag such as v0.1.0 to publish images, then a source archive,
    version-pinned compose.yaml, env.example,

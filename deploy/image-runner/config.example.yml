@@ -1,0 +1,14 @@
+server:
+  connections:
+    chatroom:
+      url: https://git.pdnode.com/
+      uuid: "REPLACE_WITH_REPOSITORY_RUNNER_UUID"
+      token: "REPLACE_WITH_REPOSITORY_RUNNER_TOKEN"
+      labels:
+        - chatroom-images:docker://docker:29-cli
+runner:
+  capacity: 1
+cache:
+  enabled: false
+container:
+  docker_host: "unix:///run/chatroom/docker.sock"

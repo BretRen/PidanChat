@@ -30,7 +30,7 @@ jobs:
   images:
     needs: verify
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-    runs-on: ${{ vars.IMAGE_RUNNER || 'docker' }}
+    runs-on: chatroom-images
     container:
       image: docker:29-cli
     steps:

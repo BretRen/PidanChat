@@ -57,3 +57,4 @@ Each row describes a work item with a stable ID. Sequence reflects dependencies.
 | OPS1 | 2026-12-20 | Done  | [Local Compose deployment](deployment.md). Both images built. Isolated SQLite migration, SPA fallback (200), profile (401) and password policy (200) passed. Public distribution pending review. |
 | CI1 | 2026-12-20 | Ready for Forgejo | [Pipeline setup](deployment.md#forgejo-actions). Local Docker checks, 32 Japa tests, both image builds and isolated deployment passed. Node container CI and local release packaging verified. Remote runner, release upload and production rollout pending. |
 | CI2 | 2026-12-20 | Pending remote run | Version tags publish API and web before Release. Local script simulation and pinned Compose checks passed. Configure Actions secrets and confirm Docker access. |
+| CI3 | 2026-12-20 | Pending remote check | Route images exclusively to chatroom-images. The previous v0.1.1 retry ran on Main #2 without a Docker socket. |
