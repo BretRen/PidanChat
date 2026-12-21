@@ -9,7 +9,7 @@
 	let { data }: { data: UserData } = $props();
 
 	const menuItems: MenuItem[] = [
-		{ id: 'profile', label: 'Profile', href: '/settings/profile' },
+		{ id: 'profile', label: 'Profile', disabled: true },
 		{
 			id: 'copy-id',
 			label: 'Copy User ID',

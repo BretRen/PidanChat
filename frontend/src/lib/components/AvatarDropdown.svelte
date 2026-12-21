@@ -85,20 +85,14 @@
 				<li class="my-1 border-t border-base-200"></li>
 			{/if}
 			<li>
-				{#if item.href && !item.disabled}
-					<a href={item.href} onclick={closeMenu} class={item.danger ? 'text-error' : ''}>
-						{item.label}
-					</a>
-				{:else}
-					<button
-						type="button"
-						disabled={item.disabled}
-						onclick={() => handleItemClick(item)}
-						class={item.danger ? 'text-error' : ''}
-					>
-						{item.label}
-					</button>
-				{/if}
+				<button
+					type="button"
+					disabled={item.disabled}
+					onclick={() => handleItemClick(item)}
+					class={item.danger ? 'text-error' : ''}
+				>
+					{item.label}
+				</button>
 			</li>
 		{/each}
 

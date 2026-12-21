@@ -59,7 +59,6 @@ export interface Message {
 export interface MenuItem {
 	id: string;
 	label: string;
-	href?: string;
 	danger?: boolean;
 	disabled?: boolean;
 	dividerBefore?: boolean;
