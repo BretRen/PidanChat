@@ -12,3 +12,4 @@ yarn.lock
 .agents/skills/flow-*
 .opencode/commands/flow-*
 .opencode/agents/flow-*
+.codex/agents/flow-*

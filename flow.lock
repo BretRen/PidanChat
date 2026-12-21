@@ -1,6 +1,6 @@
 {
   "agents": [
-    "opencode"
+    "codex"
   ],
   "stack": "api",
   "packages": [
@@ -8,7 +8,11 @@
     "@adonisjs/core",
     "@adonisjs/lucid",
     "@adonisjs/session",
-    "@vinejs/vine"
+    "@vinejs/vine",
+    "@adonisjs/limiter",
+    "@adonisjs/mail",
+    "@adonisplus/persona",
+    "edge.js"
   ],
   "exclude": []
 }
