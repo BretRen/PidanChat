@@ -1,0 +1,97 @@
+name: ChatRoom
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: chatroom-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: docker
+    container:
+      image: node:26-bookworm
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pnpm
+        run: npm install -g pnpm@12.23.0
+      - name: Install locked dependencies
+        env:
+          PLUS_NPMRC: ${{ secrets.PLUS_NPMRC }}
+        run: sh deploy/ci-node.sh install
+      - name: Check, test and build API and SPA
+        run: sh deploy/ci-node.sh verify
+
+  release:
+    needs: verify
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: docker
+    container:
+      image: node:26-bookworm
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Package source and generate notes
+        id: notes
+        run: |
+          set -eu
+          mkdir -p dist/release
+          git archive --format=tar.gz --prefix=chatroom/ -o dist/release/chatroom-source.tar.gz HEAD -- \
+            .adonisjs .dockerignore .env.example .env.test .gitignore .npmrc .prettierignore \
+            Dockerfile LICENSE README.md ace.js adonisrc.ts app bin compose.yaml config database \
+            deploy docs eslint.config.js frontend package.json pnpm-lock.yaml pnpm-workspace.yaml \
+            providers resources start tests tsconfig.json
+          (cd dist/release && sha256sum chatroom-source.tar.gz > SHA256SUMS)
+          previous=$(git describe --tags --match 'v*' --abbrev=0 HEAD^ 2>/dev/null || true)
+          delimiter=$(openssl rand -hex 16)
+          {
+            echo "notes<<$delimiter"
+            echo "Source release. Building requires AdonisJS Plus access. See docs/deployment.md."
+            echo
+            git log --no-merges --format='- %s (%h)' "${previous:+$previous..}HEAD" -n 50
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+      - uses: https://code.forgejo.org/actions/forgejo-release@v2
+        with:
+          direction: upload
+          release-dir: dist/release
+          tag: ${{ forgejo.ref_name }}
+          token: ${{ forgejo.token }}
+          release-notes: ${{ steps.notes.outputs.notes }}
+
+  deploy:
+    needs: verify
+    if: ${{ vars.CHATROOM_DEPLOY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: chatroom
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build local API and web images
+        env:
+          PLUS_NPMRC_CONTENT: ${{ secrets.PLUS_NPMRC }}
+        run: sh deploy/ci-parallel.sh build
+
+      - name: Deploy and check HTTP endpoints
+        env:
+          CHATROOM_PROJECT: ${{ vars.CHATROOM_PROJECT }}
+          WEB_PORT: ${{ vars.WEB_PORT }}
+          PRODUCTION_ENV: ${{ secrets.CHATROOM_PRODUCTION_ENV }}
+        run: |
+          set -eu
+          : "${PRODUCTION_ENV:?Set CHATROOM_PRODUCTION_ENV in Actions secrets}"
+          export GIT_COMMIT="$(git rev-parse HEAD)"
+          umask 077
+          CHATROOM_ENV_FILE="$(mktemp /tmp/chatroom-env.XXXXXXXX)"
+          export CHATROOM_ENV_FILE
+          trap 'rm -f "$CHATROOM_ENV_FILE"' EXIT
+          printf '%s\n' "$PRODUCTION_ENV" > "$CHATROOM_ENV_FILE"
+          unset PRODUCTION_ENV
+          sh deploy/ci-deploy.sh
