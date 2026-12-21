@@ -13,7 +13,7 @@ umask 077
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export DOCKER_CONFIG="$work"
-printf '%s\n' "$PLUS_NPMRC_CONTENT" > "$work/npmrc"
+printf '%s\n' "$PLUS_NPMRC_CONTENT" | sh deploy/plus-npmrc.sh > "$work/npmrc"
 unset PLUS_NPMRC_CONTENT
 printf '%s' "$REGISTRY_TOKEN" | docker login "$registry" -u "$REGISTRY_USER" --password-stdin
 unset REGISTRY_TOKEN

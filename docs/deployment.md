@@ -55,8 +55,11 @@ v-prefixed tag pushes and manual dispatch. Existing global runners labelled
 runners and restrict who can edit workflows, push tags and dispatch jobs.
 
 1. Enable Actions. Add the repository Actions secret `PLUS_NPMRC` containing
-   only the Plus registry credential in npmrc format. Do not add the entire
-   user configuration. Run the workflow manually on main after pushing it.
+   the raw Plus registry token or a literal npmrc entry
+   `//plus.adonisjs.com/registry/:_authToken=<token>`. Replace the placeholder
+   with the token. An environment variable reference will not work. A Forgejo
+   package token cannot authenticate to Plus. For a 401 on an existing tag,
+   use the literal npmrc entry and rerun the failed job. Run the workflow manually on main after pushing it.
 2. API and web checks run concurrently in a single disposable container.
    The API uses test.sqlite3 in that checkout. The two builds validate the
    source. Main pushes do not publish images. Each

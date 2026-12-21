@@ -5,7 +5,7 @@ case "${1:-}" in
     : "${PLUS_NPMRC:?Add the Plus-only npmrc to Actions secrets}"
     auth=$(mktemp)
     trap 'rm -f "$auth"' EXIT
-    printf '%s\n' "$PLUS_NPMRC" > "$auth"
+    printf '%s\n' "$PLUS_NPMRC" | sh deploy/plus-npmrc.sh > "$auth"
     unset PLUS_NPMRC
     npm_config_userconfig="$auth" pnpm install --frozen-lockfile
     rm -f "$auth"

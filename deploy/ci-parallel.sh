@@ -12,7 +12,7 @@ umask 077
 PLUS_NPMRC=$(mktemp /tmp/chatroom-npmrc.XXXXXXXX)
 export GIT_COMMIT PLUS_NPMRC
 trap 'rm -f "$PLUS_NPMRC"' EXIT
-printf '%s\n' "$PLUS_NPMRC_CONTENT" > "$PLUS_NPMRC"
+printf '%s\n' "$PLUS_NPMRC_CONTENT" | sh deploy/plus-npmrc.sh > "$PLUS_NPMRC"
 unset PLUS_NPMRC_CONTENT
 
 sh deploy/ci-build.sh "$1" &
