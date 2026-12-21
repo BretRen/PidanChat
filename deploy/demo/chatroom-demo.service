@@ -1,0 +1,9 @@
+[Unit]
+Description=Reset the disposable ChatRoom demo API
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/chatroom-demo
+ExecStart=/usr/bin/docker compose -p chatroom-demo restart api
