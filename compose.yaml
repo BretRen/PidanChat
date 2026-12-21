@@ -1,0 +1,29 @@
+services:
+  api:
+    build:
+      context: .
+      target: api
+      secrets: [npmrc]
+    restart: unless-stopped
+    env_file: ${CHATROOM_ENV_FILE:-.env.production.local}
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3333"
+      DB_DATABASE: db.sqlite3
+    volumes:
+      - data:/app/tmp
+  web:
+    build:
+      context: .
+      target: web
+      secrets: [npmrc]
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+volumes:
+  data:
+secrets:
+  npmrc:
+    file: ${PLUS_NPMRC:-${HOME}/.npmrc}
