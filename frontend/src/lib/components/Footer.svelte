@@ -7,9 +7,6 @@
 >
 	<aside class="flex flex-col items-center justify-center gap-2">
 		<p>Copyright © {year} Pdnode Team</p>
-		<p class="text-sm opacity-70">
-			Open-sourced based on
-			AGPL-3.0
-		</p>
+		<p class="text-sm opacity-70">Open-sourced based on AGPL-3.0</p>
 	</aside>
 </footer>

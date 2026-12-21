@@ -12,7 +12,7 @@
 
 {#if toast.items.length > 0}
 	<div
-		class="toast toast-center toast-top z-50 sm:max-w-sm gap-2"
+		class="toast toast-center toast-top z-50 gap-2 sm:max-w-sm"
 		aria-live="polite"
 		aria-relevant="additions removals"
 	>

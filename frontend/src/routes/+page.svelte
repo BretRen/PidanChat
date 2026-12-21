@@ -27,9 +27,7 @@
 			<article class="card w-full max-w-96 bg-base-200 shadow-md card-md">
 				<div class="card-body">
 					<h3 class="card-title">Not Yet</h3>
-					<p class="text-gray-600">
-						I isn't ready for that
-					</p>
+					<p class="text-gray-600">I isn't ready for that</p>
 				</div>
 			</article>
 		</div>
