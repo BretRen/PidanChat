@@ -24,6 +24,8 @@ FROM nginx:alpine AS gateway
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 
 FROM gateway AS web
+COPY frontend/LICENSE frontend/NOTICE.md /usr/share/nginx/html/licenses/
+COPY --from=production /app/node_modules/@adonisplus/persona/LICENSE.md /usr/share/nginx/html/licenses/persona.md
 COPY --from=client /app/frontend/build/ /usr/share/nginx/html/
 
 FROM builder AS api-source
@@ -54,6 +56,7 @@ FROM api-source AS server
 RUN pnpm run build
 
 FROM node:26-bookworm-slim AS api
+COPY LICENSE /usr/share/doc/chatroom/LICENSE
 WORKDIR /app
 COPY --from=production /app/node_modules ./node_modules
 COPY --from=server /app/build/ ./

@@ -31,31 +31,21 @@ Startup runs migrations automatically. The named data volume starts empty and
 does not import the local development database. Keep the Compose project name
 stable, back up the stopped database before upgrades and avoid deleting volumes.
 
-## Forgejo
+## Forgejo registry images
 
-Review the [Plus terms](https://plus.adonisjs.com/terms) before distribution.
-Keep API and web images and build caches local pending redistribution clearance.
-Only the gateway target below contains nginx and its configuration alone.
-It requires a separate static application and an API service named api on port 3333.
+For a published release, download compose.yaml and env.example from its assets.
+Copy env.example to .env.production.local and fill in the values described above.
+Run `docker compose pull` and `docker compose up -d`. No Plus token is needed
+on the deployment host. The repository equivalent is
+`CHATROOM_VERSION=0.1.0 docker compose -f compose.registry.yaml up -d`.
+Use a fixed project name to keep the same SQLite volume.
 
-After reviewing the public visibility of the package owner, use a Forgejo
-personal access token with write:package at the password prompt.
-
-```sh
-image=git.pdnode.com/pdnode/chatroom-gateway:0.1.0
-docker build --target gateway -t "$image" .
-docker login git.pdnode.com -u Pdnode
-docker push "$image"
-docker logout git.pdnode.com
-docker --config "$(mktemp -d)" pull "$image"
-```
-
-Link the package to the repository under package settings. Review the entire
-Git history for credentials and licensed files before making a repository public.
-Check the tracked .flow/review.yml and generated Flow instructions in particular.
-Publish a release from a reviewed tag such as v0.1.0. Include setup instructions
-and Plus prerequisites. Do not upload dependencies, compiled bundles, secrets or
-database files. Check the release and source archive in a signed-out browser.
+The release workflow publishes both images for the runner's native platform.
+Stable versions also update latest. Prerelease tags only publish their own version.
+Publishing the two images is sequential, so retry the same tag if interrupted.
+The API includes Persona and the web bundle includes its password helper.
+The installed MIT notice and the [Plus terms](https://plus.adonisjs.com/terms)
+differ on distribution. Retain license notices and track vendor clarification.
 
 ## Forgejo Actions
 
@@ -69,9 +59,15 @@ runners and restrict who can edit workflows, push tags and dispatch jobs.
    user configuration. Run the workflow manually on main after pushing it.
 2. API and web checks run concurrently in a single disposable container.
    The API uses test.sqlite3 in that checkout. The two builds validate the
-   source. Neither dependencies nor compiled bundles are published. Each
+   source. Main pushes do not publish images. Each
    fresh job installs locked dependencies without a shared private cache.
-3. Protect v* tags. Push a reviewed version tag to publish a source archive,
+3. Protect v* tags. Set REGISTRY_TOKEN (write:package) for Pdnode, or set
+   REGISTRY_USER for another authorized account. The image job uses the docker
+   label by default. It needs an isolated Docker daemon with Buildx reachable
+   from the job container. Set IMAGE_RUNNER to a dedicated label if necessary.
+   Avoid mounting a production Docker socket on global runners.
+   Push a reviewed tag such as v0.1.0 to publish images, then a source archive,
+   version-pinned compose.yaml, env.example,
    SHA256SUMS and up to 50 commit subjects since the previous reachable version.
    The release job uses Forgejo's job token and requires release write access.
    The source archive is built from tracked paths at the tagged revision.

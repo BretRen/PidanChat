@@ -1,0 +1,20 @@
+services:
+  api:
+    image: git.pdnode.com/pdnode/chatroom-api:${CHATROOM_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env.production.local
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3333"
+      DB_DATABASE: db.sqlite3
+    volumes:
+      - data:/app/tmp
+  web:
+    image: git.pdnode.com/pdnode/chatroom-web:${CHATROOM_VERSION:-latest}
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+volumes:
+  data:

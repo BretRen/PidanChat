@@ -33,3 +33,5 @@
 !frontend/.gitignore
 !frontend/*.md
 !.prettierignore
+!LICENSE
+!frontend/LICENSE
