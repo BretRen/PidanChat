@@ -45,6 +45,7 @@ router.use([
  * the routes or the routes group.
  */
 export const middleware = router.named({
+  workspaceMember: () => import('#middleware/workspace_member_middleware'),
   verifiedAccount: () => import('#middleware/verified_account_middleware'),
   auth: () => import('#middleware/auth_middleware'),
 })

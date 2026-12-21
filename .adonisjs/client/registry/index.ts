@@ -8,6 +8,12 @@ export type { Route, Path } from './schema.d.ts'
 const placeholder: any = {}
 
 const routes = {
+  'invitation_acceptance.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/invitations/:token/accept',
+    tokens: [[0,"api"],[0,"v1"],[0,"invitations"],[1,"token"],[0,"accept"]],
+    types: placeholder as Registry['invitation_acceptance.store']['types'],
+  },
   'email_verifications.update': {
     methods: ["PUT"],
     pattern: '/api/v1/email-verifications/:token',
@@ -76,21 +82,45 @@ const routes = {
   },
   'workspaces.show': {
     methods: ["GET","HEAD"],
-    pattern: '/api/v1/workspaces/:id',
-    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"id"]],
+    pattern: '/api/v1/workspaces/:workspaceId',
+    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"workspaceId"]],
     types: placeholder as Registry['workspaces.show']['types'],
   },
   'workspaces.update': {
     methods: ["PATCH"],
-    pattern: '/api/v1/workspaces/:id',
-    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"id"]],
+    pattern: '/api/v1/workspaces/:workspaceId',
+    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"workspaceId"]],
     types: placeholder as Registry['workspaces.update']['types'],
   },
   'workspaces.destroy': {
     methods: ["DELETE"],
-    pattern: '/api/v1/workspaces/:id',
-    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"id"]],
+    pattern: '/api/v1/workspaces/:workspaceId',
+    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"workspaceId"]],
     types: placeholder as Registry['workspaces.destroy']['types'],
+  },
+  'workspace_invitations.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/workspaces/:workspaceId/invitations',
+    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"workspaceId"],[0,"invitations"]],
+    types: placeholder as Registry['workspace_invitations.store']['types'],
+  },
+  'workspace_channels.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/workspaces/:workspaceId/channels',
+    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"workspaceId"],[0,"channels"]],
+    types: placeholder as Registry['workspace_channels.index']['types'],
+  },
+  'channel_messages.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/workspaces/:workspaceId/channels/:channelId/messages',
+    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"workspaceId"],[0,"channels"],[1,"channelId"],[0,"messages"]],
+    types: placeholder as Registry['channel_messages.index']['types'],
+  },
+  'channel_messages.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/workspaces/:workspaceId/channels/:channelId/messages',
+    tokens: [[0,"api"],[0,"v1"],[0,"workspaces"],[1,"workspaceId"],[0,"channels"],[1,"channelId"],[0,"messages"]],
+    types: placeholder as Registry['channel_messages.store']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

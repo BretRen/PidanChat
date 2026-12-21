@@ -13,4 +13,8 @@ export default class UserTransformer extends BaseTransformer<User> {
       'initials',
     ])
   }
+
+  forSender() {
+    return this.pick(this.resource, ['id', 'nickname', 'initials'])
+  }
 }

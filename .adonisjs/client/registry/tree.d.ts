@@ -2,6 +2,9 @@
 import type { routes } from './index.ts'
 
 export interface ApiDefinition {
+  invitationAcceptance: {
+    store: typeof routes['invitation_acceptance.store']
+  }
   emailVerifications: {
     update: typeof routes['email_verifications.update']
   }
@@ -37,5 +40,15 @@ export interface ApiDefinition {
     show: typeof routes['workspaces.show']
     update: typeof routes['workspaces.update']
     destroy: typeof routes['workspaces.destroy']
+  }
+  workspaceInvitations: {
+    store: typeof routes['workspace_invitations.store']
+  }
+  workspaceChannels: {
+    index: typeof routes['workspace_channels.index']
+  }
+  channelMessages: {
+    index: typeof routes['channel_messages.index']
+    store: typeof routes['channel_messages.store']
   }
 }

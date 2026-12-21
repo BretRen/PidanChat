@@ -74,7 +74,7 @@ export default class WorkspacesController {
    * Show individual record
    */
   async show({ params, auth, response, serialize }: HttpContext) {
-    const workspaceId = params.id
+    const workspaceId = params.workspaceId
     const user = auth.getUserOrFail()
 
     const member = await WorkspaceMember.query()
@@ -94,7 +94,7 @@ export default class WorkspacesController {
    * Handle form submission for the edit action
    */
   async update({ params, request, auth, response, serialize }: HttpContext) {
-    const workspaceId = params.id
+    const workspaceId = params.workspaceId
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(updateWorkspaceValidator)
 
@@ -118,7 +118,7 @@ export default class WorkspacesController {
    * Delete record
    */
   async destroy({ params, auth, response }: HttpContext) {
-    const workspaceId = params.id
+    const workspaceId = params.workspaceId
     const user = auth.getUserOrFail()
 
     const member = await WorkspaceMember.query()

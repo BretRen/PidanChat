@@ -6,10 +6,14 @@
 export const controllers = {
   AccessTokens: () => import('#controllers/access_tokens_controller'),
   AccountPassword: () => import('#controllers/account_password_controller'),
+  ChannelMessages: () => import('#controllers/channel_messages_controller'),
   EmailVerifications: () => import('#controllers/email_verifications_controller'),
+  InvitationAcceptance: () => import('#controllers/invitation_acceptance_controller'),
   NewAccount: () => import('#controllers/new_account_controller'),
   PasswordPolicy: () => import('#controllers/password_policy_controller'),
   Profile: () => import('#controllers/profile_controller'),
+  WorkspaceChannels: () => import('#controllers/workspace_channels_controller'),
+  WorkspaceInvitations: () => import('#controllers/workspace_invitations_controller'),
   WorkspaceMembers: () => import('#controllers/workspace_members_controller'),
   Workspaces: () => import('#controllers/workspaces_controller'),
 }

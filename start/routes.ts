@@ -7,7 +7,7 @@
 |
 */
 
-import { formsThrottle } from '#start/limiter'
+import { formsThrottle, invitationThrottle } from '#start/limiter'
 import { middleware } from '#start/kernel'
 import router from '@adonisjs/core/services/router'
 import { controllers } from '#generated/controllers'
@@ -18,6 +18,11 @@ router.get('/', () => {
 
 router
   .group(() => {
+    router
+      .post('invitations/:token/accept', [controllers.InvitationAcceptance, 'store'])
+      .use(middleware.auth())
+      .use(middleware.verifiedAccount())
+
     router.put('email-verifications/:token', [controllers.EmailVerifications, 'update'])
     router.get('password-policy', [controllers.PasswordPolicy, 'show'])
 
@@ -44,13 +49,37 @@ router
     router
       .group(() => {
         router.get('', [controllers.Workspaces, 'index'])
-        router.post('', [controllers.Workspaces, 'store'])
-        router.get(':id', [controllers.Workspaces, 'show'])
-        router.patch(':id', [controllers.Workspaces, 'update'])
-        router.delete(':id', [controllers.Workspaces, 'destroy'])
+        router.post('', [controllers.Workspaces, 'store']).use(middleware.verifiedAccount())
+        router.get(':workspaceId', [controllers.Workspaces, 'show'])
+        router
+          .patch(':workspaceId', [controllers.Workspaces, 'update'])
+          .use(middleware.verifiedAccount())
+        router
+          .delete(':workspaceId', [controllers.Workspaces, 'destroy'])
+          .use(middleware.verifiedAccount())
+
+        router
+          .post(':workspaceId/invitations', [controllers.WorkspaceInvitations, 'store'])
+          .use(middleware.verifiedAccount())
+          .use(invitationThrottle)
+
+        // Channel
+        router
+          .get(':workspaceId/channels', [controllers.WorkspaceChannels, 'index'])
+          .use(middleware.workspaceMember())
+
+        // Message
+        router
+          .get(':workspaceId/channels/:channelId/messages', [controllers.ChannelMessages, 'index'])
+          .use(middleware.verifiedAccount())
+          .use(middleware.workspaceMember())
+
+        router
+          .post(':workspaceId/channels/:channelId/messages', [controllers.ChannelMessages, 'store'])
+          .use(middleware.verifiedAccount())
+          .use(middleware.workspaceMember())
       })
       .prefix('workspaces')
       .use(middleware.auth())
-      .use(middleware.verifiedAccount())
   })
   .prefix('/api/v1')

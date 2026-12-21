@@ -8,6 +8,19 @@ import type { routes } from './index.ts'
 export type ParamValue = string | number | bigint | boolean
 
 export interface Registry {
+  'invitation_acceptance.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/invitations/:token/accept'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { token: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/invitation_acceptance_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/invitation_acceptance_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/invitation_acceptance_controller').default['store']>>>
+    }
+  }
   'email_verifications.update': {
     methods: ["PUT"]
     pattern: '/api/v1/email-verifications/:token'
@@ -153,11 +166,11 @@ export interface Registry {
   }
   'workspaces.show': {
     methods: ["GET","HEAD"]
-    pattern: '/api/v1/workspaces/:id'
+    pattern: '/api/v1/workspaces/:workspaceId'
     types: {
       body: {}
       paramsTuple: [ParamValue]
-      params: { id: ParamValue }
+      params: { workspaceId: ParamValue }
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['show']>>>
@@ -166,11 +179,11 @@ export interface Registry {
   }
   'workspaces.update': {
     methods: ["PATCH"]
-    pattern: '/api/v1/workspaces/:id'
+    pattern: '/api/v1/workspaces/:workspaceId'
     types: {
       body: ExtractBody<InferInput<(typeof import('#validators/workspace').updateWorkspaceValidator)>>
       paramsTuple: [ParamValue]
-      params: { id: ParamValue }
+      params: { workspaceId: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/workspace').updateWorkspaceValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['update']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
@@ -179,15 +192,67 @@ export interface Registry {
   }
   'workspaces.destroy': {
     methods: ["DELETE"]
-    pattern: '/api/v1/workspaces/:id'
+    pattern: '/api/v1/workspaces/:workspaceId'
     types: {
       body: {}
       paramsTuple: [ParamValue]
-      params: { id: ParamValue }
+      params: { workspaceId: ParamValue }
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['destroy']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/workspaces_controller').default['destroy']>>>
+    }
+  }
+  'workspace_invitations.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/workspaces/:workspaceId/invitations'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/workspace_invitation').createInvitationValidator)>>
+      paramsTuple: [ParamValue]
+      params: { workspaceId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/workspace_invitation').createInvitationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/workspace_invitations_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/workspace_invitations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/workspace_invitations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'workspace_channels.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/workspaces/:workspaceId/channels'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { workspaceId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/workspace_channels_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/workspace_channels_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/workspace_channels_controller').default['index']>>>
+    }
+  }
+  'channel_messages.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/workspaces/:workspaceId/channels/:channelId/messages'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { workspaceId: ParamValue; channelId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_messages_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_messages_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/channel_messages_controller').default['index']>>>
+    }
+  }
+  'channel_messages.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/workspaces/:workspaceId/channels/:channelId/messages'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/message').sendMessage)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { workspaceId: ParamValue; channelId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/message').sendMessage)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_messages_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/channel_messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
 }

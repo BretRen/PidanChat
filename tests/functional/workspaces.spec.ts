@@ -25,7 +25,7 @@ test.group('Workspaces', (group) => {
     const workspace = await Workspace.create({ ownerId: owner.id, name: 'Team', slug: 'team' })
     await WorkspaceMember.create({ workspaceId: workspace.id, userId: admin.id, role: 'admin' })
     const response = await client
-      .visit('workspaces.update', { id: workspace.id })
+      .visit('workspaces.update', { workspaceId: workspace.id })
       .loginAs(admin)
       .json({ name: 'Renamed' })
     response.assertStatus(200)
@@ -36,7 +36,9 @@ test.group('Workspaces', (group) => {
     const [owner, admin] = await UserFactory.apply('verified').createMany(2)
     const workspace = await Workspace.create({ ownerId: owner.id, name: 'Team', slug: 'team' })
     await WorkspaceMember.create({ workspaceId: workspace.id, userId: admin.id, role: 'admin' })
-    const response = await client.visit('workspaces.destroy', { id: workspace.id }).loginAs(admin)
+    const response = await client
+      .visit('workspaces.destroy', { workspaceId: workspace.id })
+      .loginAs(admin)
     response.assertStatus(404)
     response.assertBodyContains({ message: 'Workspace not found' })
   })
