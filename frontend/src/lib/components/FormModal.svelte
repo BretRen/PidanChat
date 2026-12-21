@@ -76,7 +76,7 @@
 		}
 	}}
 >
-	<div class="modal-box w-full max-w-md">
+	<div class="modal-box w-full max-w-md text-left">
 		<div class="mb-4 flex items-center justify-between gap-2">
 			<h3 class="text-lg font-bold">{title}</h3>
 			<form method="dialog">
