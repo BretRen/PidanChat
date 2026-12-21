@@ -21,6 +21,7 @@ export default class User extends compose(UserSchema, withAuthFinder(hash), with
   static accessTokens = new NanoidDbAccessTokensProvider({
     tokenableModel: User,
     table: 'auth_access_tokens',
+    prefix: 'pdcrat_', // Wanna know what it is? It means PdNode ChatRooM Access Token :)
   })
   static emailVerificationTokens = new NanoidDbEmailTokensProvider({
     tokenableModel: User,
