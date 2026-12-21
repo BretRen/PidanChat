@@ -5,3 +5,10 @@ export const formsThrottle = limiter.define('forms', (ctx) => {
     .every('1 minute')
     .usingKey(`${ctx.route?.name ?? 'global'}_${ctx.request.ip()}`)
 })
+
+export const invitationThrottle = limiter.define('invitations', ({ auth }) => {
+  return limiter
+    .allowRequests(10)
+    .every('1 minute')
+    .usingKey(`invitations:${auth.getUserOrFail().id}`)
+})

@@ -145,6 +145,31 @@ export class UserSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class WorkspaceInvitationSchema extends BaseModel {
+  static $columns = ['acceptedAt', 'createdAt', 'createdBy', 'email', 'expiresAt', 'id', 'role', 'tokenHash', 'updatedAt', 'workspaceId'] as const
+  $columns = WorkspaceInvitationSchema.$columns
+  @column.dateTime()
+  declare acceptedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdBy: string
+  @column()
+  declare email: string
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare role: string
+  @column()
+  declare tokenHash: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare workspaceId: string
+}
+
 export class WorkspaceMemberSchema extends BaseModel {
   static $columns = ['id', 'joinedAt', 'role', 'userId', 'workspaceId'] as const
   $columns = WorkspaceMemberSchema.$columns
