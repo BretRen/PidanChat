@@ -9,12 +9,12 @@ I was trying use ASP.net Core but I think Adonisjs is more better.
 ## How to use it?
 I'm trying make Dockerfile and Docker compose files so people can easy deploy it.
 ### Docker - Self-hosted
-- First check the version you want: https://git.pdnode.com/Pdnode/pdnomodoro/releases
-- Then go: https://git.pdnode.com/Pdnode/pdnomodoro/packages
-- 
+- First check the version you want: https://git.pdnode.com/Pdnode/ChatRooM-dotnet/packages
+- Then go: https://git.pdnode.com/Pdnode/ChatRooM-dotnet/releases
+- Then... don't self-hosted! Well there compose.yaml and .env.example in the source code through
 
 ### Demo
-And the demo website will be out soon...
+Demo website: https://terra-week-9.demos.pdnode.com
 
 ## Features
 - CRUD workspaces

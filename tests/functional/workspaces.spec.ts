@@ -32,6 +32,23 @@ test.group('Workspaces', (group) => {
     response.assertBodyContains({ data: { name: 'Renamed', role: 'admin' } })
   })
 
+  test('lets an activated owner with a pending email change rename the workspace', async ({
+    client,
+  }) => {
+    const owner = await UserFactory.apply('verified')
+      .merge({ unverifiedEmail: 'pending@example.com' })
+      .create()
+    const workspace = await Workspace.create({ ownerId: owner.id, name: 'Team', slug: 'team' })
+    await WorkspaceMember.create({ workspaceId: workspace.id, userId: owner.id, role: 'owner' })
+
+    const response = await client
+      .visit('workspaces.update', { workspaceId: workspace.id })
+      .loginAs(owner)
+      .json({ name: 'Renamed' })
+    response.assertStatus(200)
+    response.assertBodyContains({ data: { name: 'Renamed', role: 'owner' } })
+  })
+
   test('hides workspaces from unauthorized deletion', async ({ client }) => {
     const [owner, admin] = await UserFactory.apply('verified').createMany(2)
     const workspace = await Workspace.create({ ownerId: owner.id, name: 'Team', slug: 'team' })
