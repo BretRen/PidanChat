@@ -1,14 +1,9 @@
 <svelte:head>
 	<title>PidanChat</title>
 </svelte:head>
-<!--
-	Static landing page. The layout and visual language follow Pdnode Shorturl's home page,
-	but all auth, data fetching, and interaction code has been intentionally removed.
-	Edit the copy and cards below, then add your own behavior.
--->
 <div class="flex h-full w-full flex-col items-center justify-start gap-15 px-4 py-10">
 	<section class="flex flex-col items-center justify-center">
-		<h1 class="text-center text-5xl font-bold">PidanChat (Adonisjs Version)</h1>
+		<h1 class="text-center text-5xl font-bold">PidanChat</h1>
 		<p class="py-6 text-center text-gray-500">
 			A workspace chat app built with AdonisJS and SvelteKit, like Slack!
 		</p>
@@ -17,7 +12,7 @@
 	<section class="flex flex-col items-center justify-center">
 		<h2 class="text-3xl font-bold">Overview</h2>
 		<p class="py-6 text-center leading-loose text-gray-500">
-			A chatroom, if this thing being successful I'll change the name.
+			A chatroom, if this thing being successful I'll change the name again.
 		</p>
 	</section>
 
