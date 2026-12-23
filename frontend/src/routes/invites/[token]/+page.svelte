@@ -75,7 +75,7 @@
 		<div class="card-body gap-4">
 			<h1 class="text-xl font-bold">Workspace invitation</h1>
 			{#if error}
-				<p role="alert" class="alert alert-soft alert-error">{error}</p>
+				<p role="alert" class="alert alert-soft whitespace-pre-line alert-error">{error}</p>
 				{#if data.user}<p class="text-sm wrap-anywhere">Signed in as {data.user.email}</p>{/if}
 				<a class="btn btn-primary" href={resolve('/dashboard')}>Go to Dashboard</a>
 			{:else}

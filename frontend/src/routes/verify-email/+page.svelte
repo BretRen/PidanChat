@@ -50,7 +50,7 @@
 				role="alert"
 				class="alert flex w-full flex-row items-center justify-between gap-4 alert-soft alert-error"
 			>
-				<span class="min-w-0 flex-1">{errorMessage}</span>
+				<span class="min-w-0 flex-1 whitespace-pre-line">{errorMessage}</span>
 			</div>
 		{:else}
 			<div

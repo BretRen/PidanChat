@@ -147,7 +147,9 @@
 		</div>
 
 		<div class="shrink-0 px-4 pb-4 md:px-6 md:pb-6">
-			{#if error}<p role="alert" class="mb-2 text-sm text-error">{error}</p>{/if}
+			{#if error}<p role="alert" class="mb-2 text-sm whitespace-pre-line text-error">
+					{error}
+				</p>{/if}
 			<form
 				class="flex items-end gap-2 rounded-2xl border border-base-300 bg-base-100 p-2 shadow-sm focus-within:border-primary"
 				onsubmit={(event) => {

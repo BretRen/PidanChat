@@ -29,7 +29,7 @@
 		{#if avatarUrl && showImage}
 			<img src={avatarUrl} alt={name} onerror={() => (failedUrl = avatarUrl)} />
 		{:else}
-			<span class="text-sm font-semibold select-none">{initials || getFirstLetter(name)}</span>
+			<span class="font-semibold select-none">{initials || getFirstLetter(name)}</span>
 		{/if}
 	</div>
 </div>

@@ -79,22 +79,24 @@
 	<div class="modal-box w-full max-w-md text-left">
 		<div class="mb-4 flex items-center justify-between gap-2">
 			<h3 class="text-lg font-bold">{title}</h3>
-			<form method="dialog">
-				<button
-					type="submit"
-					class="btn btn-circle btn-ghost btn-sm"
-					aria-label="Close"
-					disabled={submitting}
-					onclick={handleCloseButton}
-				>
-					✕
-				</button>
-			</form>
 		</div>
 
 		{#if errorMessage}
 			<div role="alert" class="mb-4 alert alert-soft text-sm alert-error">
-				<span>{errorMessage}</span>
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					class="h-6 w-6 shrink-0 stroke-current"
+					fill="none"
+					viewBox="0 0 24 24"
+				>
+					<path
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2"
+						d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+					/>
+				</svg>
+				<span class="whitespace-pre-line">{errorMessage}</span>
 			</div>
 		{/if}
 

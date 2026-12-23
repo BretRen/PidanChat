@@ -3,6 +3,7 @@
 	themes:
 		light --default,
 		dark --prefersdark;
+	logs: false;
 }
 
 /* Keep the composer in view while the channel list and message history scroll. */

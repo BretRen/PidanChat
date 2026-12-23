@@ -93,7 +93,7 @@
 	<ResendVerificationEmailAlert user={data.user} token={data.token!} />
 
 	{#if data.listError}
-		<p role="alert" class="alert alert-error">{data.listError}</p>
+		<p role="alert" class="alert whitespace-pre-line alert-error">{data.listError}</p>
 	{:else if data.workspaces}
 		<div class="overflow-x-auto rounded-2xl border border-base-300 bg-base-100 shadow-sm">
 			<table class="table" aria-label="Workspaces">

@@ -32,5 +32,5 @@ export const updateProfileValidator = vine.withMetaData<{ userId: string }>().cr
 export const changePasswordValidator = vine.create({
   currentPassword: vine.string(),
   password: password(),
-  passwordConfirmation: password().sameAs('password'),
+  passwordConfirmation: vine.string().sameAs('password'),
 })
