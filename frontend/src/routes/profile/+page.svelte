@@ -41,7 +41,7 @@
 				return;
 			}
 
-			invalidate('app:profile');
+			await invalidate('app:profile');
 			await loadProfile();
 			editErrorMessage = '';
 			editModalOpen = false;
@@ -135,9 +135,9 @@
 
 			passwordErrorMessage = '';
 			passwordModalOpen = false;
-			invalidate('app:profile');
+			await invalidate('app:profile');
 			toast.info('Updated! Please log in again', 7000);
-			goto(resolve('/login'));
+			await goto(resolve('/login'));
 		} catch {
 			passwordErrorMessage = 'Unable to change password. Please try again.';
 		} finally {
