@@ -1,4 +1,4 @@
-# ChatRoom frontend
+# PidanChat frontend
 
 A static SvelteKit SPA using Tailwind CSS and DaisyUI. The page structure and DaisyUI
 styling are based on [Pdnode Shorturl](https://git.pdnode.com/Pdnode/shorturl); see `NOTICE.md` and

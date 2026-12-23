@@ -34,7 +34,7 @@ Proposed membership states are `active`, `suspended`, `left` and `removed`. Pres
 
 ## Package integration checkpoint
 
-The official [team permissions example](https://plus.adonisjs.com/docs/packages/permissions/team-permissions) shares roles across teams. ChatRoom proposes per-workspace roles. Verify the installed types and exercise a real assignment before committing to the [proposed pivot](database.md).
+The official [team permissions example](https://plus.adonisjs.com/docs/packages/permissions/team-permissions) shares roles across teams. PidanChat proposes per-workspace roles. Verify the installed types and exercise a real assignment before committing to the [proposed pivot](database.md).
 
 - Evaluate `withRoles` on WorkspaceMember and `withPermissions` on WorkspaceRole. Keep account authentication on User.
 - Use the package's permission registry and generated abilities. Bind workspace checks to the resolved member. The request's default Bouncer identity is the authenticated user. See [Bouncer](https://docs.adonisjs.com/guides/auth/authorization) and [access checks](https://plus.adonisjs.com/docs/packages/permissions/access).

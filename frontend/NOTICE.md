@@ -6,7 +6,7 @@ This frontend is a modified derivative of the landing page and layout from
 - Original project: Pdnode Shorturl
 - Upstream commit: `edf55c08e4e6552495ed10154b28893615a17e02` (branch `main`)
 - Original license: GNU Affero General Public License v3.0 (see `LICENSE`)
-- Changes: rebranded to ChatRoom, replaced the landing-page copy, removed authentication,
+- Changes: rebranded to PidanChat, replaced the landing-page copy, removed authentication,
   data-fetching, and other functional UI code, and added the SvelteKit scaffold in this folder.
 - Modification date: 2026-12-14
 

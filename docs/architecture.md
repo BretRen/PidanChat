@@ -1,6 +1,6 @@
-# ChatRoom architecture
+# PidanChat architecture
 
-ChatRoom is a team chat application for small and medium-sized organizations. A workspace is the tenant boundary. The first end-to-end milestone is two people joining the same workspace, exchanging messages in `general`, and seeing the same history after refreshing.
+PidanChat is a team chat application for small and medium-sized organizations. A workspace is the tenant boundary. The first end-to-end milestone is two people joining the same workspace, exchanging messages in `general`, and seeing the same history after refreshing.
 
 The design target is 2,000 members and 500 active users per workspace. Capacity has not been measured. Define the activity window, concurrent connections, message rate, fan-out and latency targets before claiming support.
 

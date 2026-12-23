@@ -1,16 +1,16 @@
-# ChatRoom
+# PidanChat
 Eee, alright, this is a chatroom made by Adonisjs v7 + Adonisjs Plus (Paid components)
 
-In reality, this ChatRoom is far from complete, only the MVP has been finished.
+In reality, this PidanChat is far from complete, only the MVP has been finished.
 
-## Why call ChatRoomDotnet but Node.js?
+## Why the repository was called ChatRoomDotnet?
 I was trying use ASP.net Core but I think Adonisjs is more better.
 
 ## How to use it?
 I'm trying make Dockerfile and Docker compose files so people can easy deploy it.
 ### Docker - Self-hosted
-- First check the version you want: https://git.pdnode.com/Pdnode/ChatRooM-dotnet/packages
-- Then go: https://git.pdnode.com/Pdnode/ChatRooM-dotnet/releases
+- First check the version you want: https://git.pdnode.com/Pdnode/PidanChat/packages
+- Then go: https://git.pdnode.com/Pdnode/PidanChat/releases
 - Then... don't self-hosted! Well there compose.yaml and .env.example in the source code through
 
 ### Demo

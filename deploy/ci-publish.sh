@@ -7,7 +7,7 @@ set -eu
 version=${RELEASE_TAG#v}
 printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$' || exit 2
 registry=git.pdnode.com
-prefix=$registry/pdnode/chatroom
+prefix=$registry/pdnode/pidanchat
 revision=$(git rev-parse HEAD)
 umask 077
 work=$(mktemp -d)
@@ -19,7 +19,7 @@ printf '%s' "$REGISTRY_TOKEN" | docker login "$registry" -u "$REGISTRY_USER" --p
 unset REGISTRY_TOKEN
 for target in api web; do
   docker buildx build --load --target "$target" --secret "id=npmrc,src=$work/npmrc" \
-    --label org.opencontainers.image.source=https://git.pdnode.com/Pdnode/ChatRooM-dotnet \
+    --label org.opencontainers.image.source=https://git.pdnode.com/Pdnode/PidanChat \
     --label "org.opencontainers.image.revision=$revision" \
     --label "org.opencontainers.image.version=$version" \
     -t "$prefix-$target:$revision" .

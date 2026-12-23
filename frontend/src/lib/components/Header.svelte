@@ -39,7 +39,7 @@
 
 <header class="navbar bg-base-100 shadow-sm">
 	<div class="flex-1">
-		<a class="btn btn-ghost text-xl" href={resolve('/')}>ChatRoom</a>
+		<a class="btn btn-ghost text-xl" href={resolve('/')}>PidanChat</a>
 	</div>
 
 	<!-- Replace these static links with auth-aware navigation once auth state exists. -->

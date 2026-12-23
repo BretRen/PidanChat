@@ -1,17 +1,17 @@
-name: chatroom-image-runner
+name: pidanchat-image-runner
 services:
   engine:
     image: docker:29-dind
     restart: unless-stopped
     privileged: true
-    command: ["dockerd", "--host=unix:///run/chatroom/docker.sock"]
+    command: ["dockerd", "--host=unix:///run/pidanchat/docker.sock"]
     healthcheck:
-      test: ["CMD", "docker", "-H", "unix:///run/chatroom/docker.sock", "info"]
+      test: ["CMD", "docker", "-H", "unix:///run/pidanchat/docker.sock", "info"]
       interval: 5s
       timeout: 4s
       retries: 20
     volumes:
-      - socket:/run/chatroom
+      - socket:/run/pidanchat
       - engine-data:/var/lib/docker
       - containerd-data:/var/lib/containerd
 
@@ -24,7 +24,7 @@ services:
         condition: service_healthy
     command: ["forgejo-runner", "daemon", "--config", "/config.yml"]
     volumes:
-      - socket:/run/chatroom
+      - socket:/run/pidanchat
       - runner-data:/data
       - ./config.yml:/config.yml:ro
 

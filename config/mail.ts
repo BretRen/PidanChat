@@ -21,7 +21,7 @@ const mailConfig = defineConfig({
    * the brand name to be used within the emails
    */
   globals: {
-    brandName: 'ChatRoomDotnet',
+    brandName: 'PidanChat',
   },
 
   /**

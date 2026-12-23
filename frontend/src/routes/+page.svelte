@@ -1,5 +1,5 @@
 <svelte:head>
-	<title>ChatRoom</title>
+	<title>PidanChat</title>
 </svelte:head>
 <!--
 	Static landing page. The layout and visual language follow Pdnode Shorturl's home page,
@@ -8,7 +8,7 @@
 -->
 <div class="flex h-full w-full flex-col items-center justify-start gap-15 px-4 py-10">
 	<section class="flex flex-col items-center justify-center">
-		<h1 class="text-center text-5xl font-bold">ChatRoom (Adonisjs Version)</h1>
+		<h1 class="text-center text-5xl font-bold">PidanChat (Adonisjs Version)</h1>
 		<p class="py-6 text-center text-gray-500">
 			A workspace chat app built with AdonisJS and SvelteKit, like Slack!
 		</p>

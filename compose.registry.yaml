@@ -1,6 +1,6 @@
 services:
   api:
-    image: git.pdnode.com/pdnode/chatroom-api:${CHATROOM_VERSION:-latest}
+    image: git.pdnode.com/pdnode/pidanchat-api:${PIDANCHAT_VERSION:-latest}
     restart: unless-stopped
     env_file: .env.production.local
     environment:
@@ -11,7 +11,7 @@ services:
     volumes:
       - data:/app/tmp
   web:
-    image: git.pdnode.com/pdnode/chatroom-web:${CHATROOM_VERSION:-latest}
+    image: git.pdnode.com/pdnode/pidanchat-web:${PIDANCHAT_VERSION:-latest}
     restart: unless-stopped
     depends_on: [api]
     ports:

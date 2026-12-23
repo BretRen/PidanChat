@@ -1,5 +1,5 @@
 services:
   api:
-    image: chatroom-api:${GIT_COMMIT:?Missing Git revision}
+    image: pidanchat-api:${GIT_COMMIT:?Missing Git revision}
   web:
-    image: chatroom-web:${GIT_COMMIT:?Missing Git revision}
+    image: pidanchat-web:${GIT_COMMIT:?Missing Git revision}

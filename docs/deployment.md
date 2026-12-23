@@ -37,7 +37,7 @@ For a published release, download compose.yaml and env.example from its assets.
 Copy env.example to .env.production.local and fill in the values described above.
 Run `docker compose pull` and `docker compose up -d`. No Plus token is needed
 on the deployment host. The repository equivalent is
-`CHATROOM_VERSION=0.1.0 docker compose -f compose.registry.yaml up -d`.
+`PIDANCHAT_VERSION=0.1.0 docker compose -f compose.registry.yaml up -d`.
 Use a fixed project name to keep the same SQLite volume.
 
 The release workflow publishes both images for the runner's native platform.
@@ -49,7 +49,7 @@ differ on distribution. Retain license notices and track vendor clarification.
 
 ## Forgejo Actions
 
-The [workflow](../.forgejo/workflows/chatroom.yml) runs checks on main pushes,
+The [workflow](../.forgejo/workflows/pidanchat.yml) runs checks on main pushes,
 v-prefixed tag pushes and manual dispatch. Existing global runners labelled
 `docker` can run the Node 26 job without host Docker access. Use only trusted
 runners and restrict who can edit workflows, push tags and dispatch jobs.
@@ -66,7 +66,7 @@ runners and restrict who can edit workflows, push tags and dispatch jobs.
    fresh job installs locked dependencies without a shared private cache.
 3. Protect v* tags. Set REGISTRY_TOKEN (write:package) for Pdnode, or set
    REGISTRY_USER for another authorized account. Images require a dedicated
-   repository runner labelled `chatroom-images`. See [Compose](../deploy/image-runner/compose.yaml)
+   repository runner labelled `pidanchat-images`. See [Compose](../deploy/image-runner/compose.yaml)
    and [runner configuration](../deploy/image-runner/config.example.yml). Copy the
    example to config.yml outside the checkout and enter the repository runner
    credentials. Keep the privileged DinD engine isolated from untrusted jobs.
@@ -77,16 +77,16 @@ runners and restrict who can edit workflows, push tags and dispatch jobs.
    The release job uses Forgejo's job token and requires release write access.
    The source archive is built from tracked paths at the tagged revision.
    Review all tracked files before publishing, including Forgejo's own archives.
-4. Leave CHATROOM_DEPLOY unset for global runners. To deploy main pushes,
-   use a dedicated, trusted repository runner labelled chatroom:host on the
+4. Leave PIDANCHAT_DEPLOY unset for global runners. To deploy main pushes,
+   use a dedicated, trusted repository runner labelled pidanchat:host on the
    deployment machine with Git, Node, Docker Buildx, Compose and curl. Host
    execution has no isolation. Restrict workflows and do not expose production
    secrets in repositories with untrusted workflow authors.
-5. Optional deployment uses the multiline secret CHATROOM_PRODUCTION_ENV based
-   on deploy/env.example. Set the Actions variable CHATROOM_PROJECT to the
-   existing project name from docker compose ls (default chatroom for new
+5. Optional deployment uses the multiline secret PIDANCHAT_PRODUCTION_ENV based
+   on deploy/env.example. Set the Actions variable PIDANCHAT_PROJECT to the
+   existing project name from docker compose ls (default pidanchat for new
    hosts). A different name selects another database volume. Back up data,
-   set WEB_PORT if necessary and enable CHATROOM_DEPLOY=true. The host builds
+   set WEB_PORT if necessary and enable PIDANCHAT_DEPLOY=true. The host builds
    SHA-tagged images using its own cache, runs migrations and probes the API
    and homepage. Failed probes do not roll back containers or migrations.
 

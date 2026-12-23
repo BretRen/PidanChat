@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
-: "${CHATROOM_ENV_FILE:?Missing production configuration}"
+: "${PIDANCHAT_ENV_FILE:?Missing production configuration}"
 : "${GIT_COMMIT:?Missing Git revision}"
-docker compose -p "${CHATROOM_PROJECT:-chatroom}" -f compose.yaml -f deploy/compose.ci.yaml \
+docker compose -p "${PIDANCHAT_PROJECT:-pidanchat}" -f compose.yaml -f deploy/compose.ci.yaml \
   up --detach --no-build --pull never
 base="http://127.0.0.1:${WEB_PORT:-8080}"
 attempt=1

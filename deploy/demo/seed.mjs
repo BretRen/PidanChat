@@ -23,7 +23,7 @@ try {
     const people = []
     for (const nickname of ['Alex', 'Sam']) {
       const email = nickname.toLowerCase() + '@example.com'
-      const password = 'ChatRoom-Demo-42!'
+      const password = 'PidanChat-Demo-42!'
       people.push(await User.create({ nickname, email, password, unverifiedEmail: null }, options))
     }
     const [owner, member] = people

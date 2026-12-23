@@ -56,7 +56,7 @@ FROM api-source AS server
 RUN pnpm run build
 
 FROM node:26-bookworm-slim AS api
-COPY LICENSE /usr/share/doc/chatroom/LICENSE
+COPY LICENSE /usr/share/doc/pidanchat/LICENSE
 WORKDIR /app
 COPY --from=production /app/node_modules ./node_modules
 COPY --from=server /app/build/ ./

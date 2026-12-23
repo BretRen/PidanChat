@@ -76,7 +76,7 @@
 </script>
 
 <svelte:head>
-	<title>Dashboard · ChatRoom</title>
+	<title>Dashboard · PidanChat</title>
 </svelte:head>
 
 <div class="mx-auto w-full max-w-6xl p-4 sm:p-6">

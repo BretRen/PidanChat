@@ -5,7 +5,7 @@ services:
       target: api
       secrets: [npmrc]
     restart: unless-stopped
-    env_file: ${CHATROOM_ENV_FILE:-.env.production.local}
+    env_file: ${PIDANCHAT_ENV_FILE:-.env.production.local}
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0

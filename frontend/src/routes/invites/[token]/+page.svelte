@@ -66,7 +66,7 @@
 </script>
 
 <svelte:head>
-	<title>Workspace invitation · ChatRoom</title>
+	<title>Workspace invitation · PidanChat</title>
 	<meta name="referrer" content="no-referrer" />
 </svelte:head>
 

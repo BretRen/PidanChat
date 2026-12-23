@@ -13,10 +13,10 @@
 </script>
 
 <svelte:head>
-	<title>ChatRoom</title>
+	<title>PidanChat</title>
 	<meta
 		name="description"
-		content="ChatRoom is a real-time workspace chat app with channels and optional topics."
+		content="PidanChat is a real-time workspace chat app with channels and optional topics."
 	/>
 </svelte:head>
 

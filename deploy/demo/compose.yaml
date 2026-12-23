@@ -1,7 +1,7 @@
-name: chatroom-demo
+name: pidanchat-demo
 services:
   api:
-    image: git.pdnode.com/pdnode/chatroom-api:0.1.4
+    image: git.pdnode.com/pdnode/pidanchat-api:0.1.4
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -35,7 +35,7 @@ services:
         exec node bin/server.js
     networks: [demo]
   web:
-    image: git.pdnode.com/pdnode/chatroom-web:0.1.4
+    image: git.pdnode.com/pdnode/pidanchat-web:0.1.4
     restart: unless-stopped
     depends_on: [api]
     volumes:

@@ -78,7 +78,7 @@
 </script>
 
 <svelte:head>
-	<title>Register · ChatRoom</title>
+	<title>Register · PidanChat</title>
 </svelte:head>
 
 <div class="flex flex-1 items-center justify-center bg-base-200 p-4">

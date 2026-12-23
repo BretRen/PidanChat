@@ -75,7 +75,7 @@
 </script>
 
 <svelte:head>
-	<title>Login · ChatRoom</title>
+	<title>Login · PidanChat</title>
 </svelte:head>
 
 <div class="flex flex-1 items-center justify-center bg-base-200 p-4">
@@ -83,7 +83,7 @@
 		<div class="card-body gap-4">
 			<div class="text-center">
 				<h1 class="text-2xl font-bold text-base-content">Login</h1>
-				<p class="mt-1 text-sm text-base-content/70">Sign in to continue to ChatRooM.</p>
+				<p class="mt-1 text-sm text-base-content/70">Sign in to continue to PidanChat.</p>
 			</div>
 
 			{#if errorMessage}

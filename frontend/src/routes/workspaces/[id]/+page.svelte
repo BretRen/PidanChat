@@ -141,7 +141,7 @@
 </script>
 
 <svelte:head>
-	<title>{chat?.workspace.name ?? 'Workspace'} · ChatRoom</title>
+	<title>{chat?.workspace.name ?? 'Workspace'} · PidanChat</title>
 </svelte:head>
 
 {#if 'loadError' in data}

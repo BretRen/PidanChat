@@ -1,4 +1,4 @@
-# ChatRoom roadmap
+# PidanChat roadmap
 
 **Baseline reviewed on 2026-12-23.** This snapshot includes work in the checkout. An implementation may still be uncommitted. The first product milestone is a two-person conversation that survives refresh and reconnect.
 
@@ -57,5 +57,5 @@ Each row describes a work item with a stable ID. Sequence reflects dependencies.
 | OPS1 | 2026-12-20 | Done  | [Local Compose deployment](deployment.md). Both images built. Isolated SQLite migration, SPA fallback (200), profile (401) and password policy (200) passed. Public distribution pending review. |
 | CI1 | 2026-12-20 | Verified | [Pipeline setup](deployment.md#forgejo-actions). Local Docker checks, 32 Japa tests, both image builds and isolated deployment passed. Node container CI and local release packaging verified. Remote CI passed on v0.1.3. Production rollout remains optional. |
 | CI2 | 2026-12-20 | Verified | Version tags publish API and web before Release. Local script simulation and pinned Compose checks passed. Anonymous image manifests and release checksums verified on v0.1.3. |
-| CI3 | 2026-12-20 | Verified | Route images exclusively to chatroom-images. Dedicated image runner published v0.1.2 and v0.1.3. |
+| CI3 | 2026-12-20 | Verified | Route images exclusively to chatroom-images (the label at that time; renamed to pidanchat-images on 2026-12-23). Dedicated image runner published v0.1.2 and v0.1.3. |
 | DEMO1 | 2026-12-20 | Local smoke passed | [Hourly demo](../deploy/demo/README.md) initially tested on v0.1.2. Both accounts exchanged messages. API restart invalidated the session and restored the initial chat. Server timer installation pending. |

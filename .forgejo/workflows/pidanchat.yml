@@ -1,4 +1,4 @@
-name: ChatRoom
+name: PidanChat
 on:
   push:
     branches: [main]
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: chatroom-${{ startsWith(github.ref, 'refs/tags/') && 'release' || github.ref }}
+  group: pidanchat-${{ startsWith(github.ref, 'refs/tags/') && 'release' || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
   images:
     needs: verify
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-    runs-on: chatroom-images
+    runs-on: pidanchat-images
     container:
       image: docker:29-cli
     steps:
@@ -67,21 +67,21 @@ jobs:
         run: |
           set -eu
           mkdir -p dist/release
-          git archive --format=tar.gz --prefix=chatroom/ -o dist/release/chatroom-source.tar.gz HEAD -- \
+          git archive --format=tar.gz --prefix=pidanchat/ -o dist/release/pidanchat-source.tar.gz HEAD -- \
             .adonisjs .dockerignore .env.example .env.test .gitignore .npmrc .prettierignore \
             Dockerfile LICENSE README.md ace.js adonisrc.ts app bin compose.yaml compose.registry.yaml config database \
             deploy docs eslint.config.js frontend package.json pnpm-lock.yaml pnpm-workspace.yaml \
             providers resources start tests tsconfig.json
           version=${RELEASE_TAG#v}
-          sed "s/CHATROOM_VERSION:-latest/CHATROOM_VERSION:-$version/g" compose.registry.yaml > dist/release/compose.yaml
+          sed "s/PIDANCHAT_VERSION:-latest/PIDANCHAT_VERSION:-$version/g" compose.registry.yaml > dist/release/compose.yaml
           cp deploy/env.example dist/release/env.example
-          (cd dist/release && sha256sum chatroom-source.tar.gz compose.yaml env.example > SHA256SUMS)
+          (cd dist/release && sha256sum pidanchat-source.tar.gz compose.yaml env.example > SHA256SUMS)
           previous=$(git describe --tags --match 'v*' --abbrev=0 HEAD^ 2>/dev/null || true)
           delimiter=$(openssl rand -hex 16)
           {
             echo "notes<<$delimiter"
             echo "Download compose.yaml and env.example. Configure .env.production.local, then run docker compose up -d."
-            echo "Images: git.pdnode.com/pdnode/chatroom-api:$version and git.pdnode.com/pdnode/chatroom-web:$version."
+            echo "Images: git.pdnode.com/pdnode/pidanchat-api:$version and git.pdnode.com/pdnode/pidanchat-web:$version."
             echo "Only source builds require Plus registry credentials."
             echo
             git log --no-merges --format='- %s (%h)' "${previous:+$previous..}HEAD" -n 50
@@ -97,8 +97,8 @@ jobs:
 
   deploy:
     needs: verify
-    if: ${{ vars.CHATROOM_DEPLOY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: chatroom
+    if: ${{ vars.PIDANCHAT_DEPLOY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: pidanchat
     steps:
       - uses: https://code.forgejo.org/actions/checkout@v4
         with:
@@ -110,17 +110,17 @@ jobs:
 
       - name: Deploy and check HTTP endpoints
         env:
-          CHATROOM_PROJECT: ${{ vars.CHATROOM_PROJECT }}
+          PIDANCHAT_PROJECT: ${{ vars.PIDANCHAT_PROJECT }}
           WEB_PORT: ${{ vars.WEB_PORT }}
-          PRODUCTION_ENV: ${{ secrets.CHATROOM_PRODUCTION_ENV }}
+          PRODUCTION_ENV: ${{ secrets.PIDANCHAT_PRODUCTION_ENV }}
         run: |
           set -eu
-          : "${PRODUCTION_ENV:?Set CHATROOM_PRODUCTION_ENV in Actions secrets}"
+          : "${PRODUCTION_ENV:?Set PIDANCHAT_PRODUCTION_ENV in Actions secrets}"
           export GIT_COMMIT="$(git rev-parse HEAD)"
           umask 077
-          CHATROOM_ENV_FILE="$(mktemp /tmp/chatroom-env.XXXXXXXX)"
-          export CHATROOM_ENV_FILE
-          trap 'rm -f "$CHATROOM_ENV_FILE"' EXIT
-          printf '%s\n' "$PRODUCTION_ENV" > "$CHATROOM_ENV_FILE"
+          PIDANCHAT_ENV_FILE="$(mktemp /tmp/pidanchat-env.XXXXXXXX)"
+          export PIDANCHAT_ENV_FILE
+          trap 'rm -f "$PIDANCHAT_ENV_FILE"' EXIT
+          printf '%s\n' "$PRODUCTION_ENV" > "$PIDANCHAT_ENV_FILE"
           unset PRODUCTION_ENV
           sh deploy/ci-deploy.sh

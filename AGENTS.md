@@ -16,7 +16,7 @@ Paths in this file are relative to the folder of this file.
 <!-- FLOW-SKILLS-END -->
 <!-- FLOW-PROJECT-FACTS-START -->[Project Facts]|stack: AdonisJS 7, Lucid 22, Edge 6, SQLite 13|packageManager: pnpm|node: <!-- FLOW-PROJECT-FACTS-END -->
 
-# ChatRoom project instructions
+# PidanChat project instructions
 
 This section is maintained by the project. Keep the Flow-managed blocks above intact when refreshing the harness. Follow their reading and skill requirements before changing application code.
 
