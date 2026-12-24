@@ -30,6 +30,11 @@ router
       .group(() => {
         router.post('signup', [controllers.NewAccount, 'store']).use(formsThrottle)
         router.post('login', [controllers.AccessTokens, 'store'])
+        router.post('forgot-password', [controllers.PasswordResets, 'store']).as('password.forgot')
+        router
+          .put('reset-password', [controllers.PasswordResets, 'update'])
+          .use(formsThrottle)
+          .as('password.reset')
       })
       .prefix('auth')
       .as('auth')
@@ -48,6 +53,7 @@ router
       .use(middleware.auth())
     router
       .group(() => {
+        // Workspace
         router.get('', [controllers.Workspaces, 'index'])
         router.post('', [controllers.Workspaces, 'store']).use(middleware.verifiedAccount())
         router.get(':workspaceId', [controllers.Workspaces, 'show'])

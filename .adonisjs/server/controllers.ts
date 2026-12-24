@@ -11,6 +11,7 @@ export const controllers = {
   InvitationAcceptance: () => import('#controllers/invitation_acceptance_controller'),
   NewAccount: () => import('#controllers/new_account_controller'),
   PasswordPolicy: () => import('#controllers/password_policy_controller'),
+  PasswordResets: () => import('#controllers/password_resets_controller'),
   Profile: () => import('#controllers/profile_controller'),
   WorkspaceChannels: () => import('#controllers/workspace_channels_controller'),
   WorkspaceInvitations: () => import('#controllers/workspace_invitations_controller'),

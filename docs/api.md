@@ -10,6 +10,8 @@ This is the current [route surface](../start/routes.ts). Except for the root pro
 | `GET /password-policy`              | Public                                                                               | 200 with policy in `data`                                                     |
 | `POST /auth/signup`                 | Public, throttled. Email, password, passwordConfirmation, optional nullable nickname | 201 with `data.user` and `data.token`                                         |
 | `POST /auth/login`                  | Public. Email and password                                                           | 200 with `data.status` equal to `authenticated`, `data.user` and `data.token` |
+| `POST /auth/forgot-password` | Public. email | 204 for unknown, throttled and accepted addresses |
+| `PUT /auth/reset-password` | Public, throttled. token and newPassword | 204, clears reset tokens and revokes all access tokens |
 | `PUT /email-verifications/:token`   | Public. URL-encoded email token from the link                                        | 204                                                                           |
 | `GET /account/profile`              | Authenticated                                                                        | 200 with user in `data`                                                       |
 | `PUT /account/profile`              | Authenticated. Required email, optional nickname                                     | 200 with user in `data`                                                       |

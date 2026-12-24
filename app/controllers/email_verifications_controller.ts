@@ -26,7 +26,7 @@ export default class EmailVerificationsController {
   async update({ params, response }: HttpContext) {
     const user = await User.verifyEmail(params.token)
     await user.clearEmailVerificationTokens()
-
+    await user.clearPasswordResetTokens()
     return response.noContent()
   }
 }

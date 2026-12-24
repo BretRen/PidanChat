@@ -2,7 +2,10 @@
 node_modules
 build
 database/schema.ts
-frontend
+frontend/.svelte-kit/
+frontend/build/
+frontend/static/
+frontend/.tmp/
 .tmp
 package-lock.json
 pnpm-lock.yaml

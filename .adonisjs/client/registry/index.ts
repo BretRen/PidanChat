@@ -38,6 +38,18 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"auth"],[0,"login"]],
     types: placeholder as Registry['auth.access_tokens.store']['types'],
   },
+  'auth.password.forgot': {
+    methods: ["POST"],
+    pattern: '/api/v1/auth/forgot-password',
+    tokens: [[0,"api"],[0,"v1"],[0,"auth"],[0,"forgot-password"]],
+    types: placeholder as Registry['auth.password.forgot']['types'],
+  },
+  'auth.password.reset': {
+    methods: ["PUT"],
+    pattern: '/api/v1/auth/reset-password',
+    tokens: [[0,"api"],[0,"v1"],[0,"auth"],[0,"reset-password"]],
+    types: placeholder as Registry['auth.password.reset']['types'],
+  },
   'account.profile.show': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/account/profile',

@@ -34,6 +34,9 @@ export default class ProfileController {
 
       await locked.withEmail(email).merge(rest).save()
       await locked.clearEmailVerificationTokens()
+      if (locked.hasInactiveAccount) {
+        await locked.clearPasswordResetTokens()
+      }
       const verificationToken = await locked.createEmailVerificationToken()
       return { lockedUser: locked, token: verificationToken }
     })

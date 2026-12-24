@@ -60,11 +60,11 @@
 			);
 			if (invite) {
 				await goto(resolve('/invites/[token]', { token: invite[1] }), {
-					replaceState: true,
-					invalidateAll: true
+					replace: true,
+					refreshAll: true
 				});
 			} else {
-				await goto(resolve('/dashboard'), { replaceState: true, invalidateAll: true });
+				await goto(resolve('/dashboard'), { replace: true, refreshAll: true });
 			}
 		} catch {
 			errorMessage = 'Unable to complete the request. Please try again.';
@@ -143,7 +143,14 @@
 					</fieldset>
 
 					<fieldset class="fieldset">
-						<legend class="fieldset-legend">Password</legend>
+						<legend class="fieldset-legend flex w-full justify-between">
+							<span>Password</span><a
+								href={resolve('/forgot-password')}
+								class="link link-primary no-underline"
+							>
+								Forgot password?
+							</a>
+						</legend>
 						<input
 							type="password"
 							bind:value={password}

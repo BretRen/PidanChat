@@ -8,6 +8,7 @@
 	import ResendVerificationEmailAlert from '#lib/components/ResendVerificationEmailAlert.svelte';
 	import { toast } from '#lib/toast.svelte.ts';
 	import NewPasswordField from '#lib/components/NewPasswordField.svelte';
+	import { page } from '$app/state';
 
 	let isLoading = $state(true);
 	let errorMessage = $state('');
@@ -19,6 +20,10 @@
 	let editErrorMessage = $state('');
 
 	let { data }: { data: UserData } = $props();
+
+	// There are only two hard things in Computer Science: cache invalidation and naming things.
+	// -- Phil Karlton
+	let isPageEdit = $derived(page.url.searchParams.get('edit'));
 
 	async function handleUpdateProfile(event: SubmitEvent) {
 		event.preventDefault();
@@ -70,6 +75,9 @@
 		}
 
 		void loadProfile();
+
+		// I use == not === because I'm not sure if it counts string or number
+		if (isPageEdit == '1') editModalOpen = true;
 	});
 
 	async function loadProfile() {

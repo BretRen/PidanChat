@@ -15,13 +15,19 @@ import Message from '#models/message'
 import Topic from '#models/topic'
 import Workspace from '#models/workspace'
 import WorkspaceMember from '#models/workspace_member'
+import { withManagedPassword } from '@adonisplus/persona/password'
 
-export default class User extends compose(UserSchema, withAuthFinder(hash), withManagedEmail()) {
+export default class User extends compose(
+  UserSchema,
+  withAuthFinder(hash),
+  withManagedEmail(),
+  withManagedPassword()
+) {
   static selfAssignPrimaryKey = true
   static accessTokens = new NanoidDbAccessTokensProvider({
     tokenableModel: User,
     table: 'auth_access_tokens',
-    prefix: 'pdcrat_', // Historical prefix (PdNode ChatRooM Access Token). Kept through the PidanChat rename so existing sessions stay valid.
+    prefix: 'pidanchatat_', // PidanChat Access Token
   })
   static emailVerificationTokens = new NanoidDbEmailTokensProvider({
     tokenableModel: User,

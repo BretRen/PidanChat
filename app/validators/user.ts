@@ -24,7 +24,7 @@ export const updateProfileValidator = vine.withMetaData<{ userId: string }>().cr
     table: 'users',
     column: 'email',
     filter: async (db, _, field) => {
-      db.whereNot('id', field.meta.userId)
+      await db.whereNot('id', field.meta.userId)
     },
   }),
 })
@@ -33,4 +33,13 @@ export const changePasswordValidator = vine.create({
   currentPassword: vine.string(),
   password: password(),
   passwordConfirmation: vine.string().sameAs('password'),
+})
+
+export const forgotPasswordValidator = vine.create({
+  email: email(),
+})
+
+export const resetPasswordValidator = vine.create({
+  token: vine.string(),
+  newPassword: password(),
 })
