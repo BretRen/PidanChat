@@ -1,18 +1,15 @@
 <script lang="ts">
-	import type { ApiResponse, User, UserData } from '#lib/type.ts';
-	import { apiErrorMessage } from '#lib/errors.ts';
+	import type { UserData } from '#lib/type.ts';
+
 	import { goto, invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import FormModal from '#lib/components/FormModal.svelte';
 	import ResendVerificationEmailAlert from '#lib/components/ResendVerificationEmailAlert.svelte';
-	import { users, pb, accountError } from '#lib/pb.ts';
+	import { users, pb, accountError, normalizeEmail } from '#lib/pb.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import NewPasswordField from '#lib/components/NewPasswordField.svelte';
 	import { page } from '$app/state';
-
-	let isLoading = $state(true);
-	let errorMessage = $state('');
 
 	let editModalOpen = $state(false);
 	let editNickname = $state('');
@@ -32,12 +29,13 @@
 			editSubmitting = true;
 			if (!user) return;
 			await users.update(user.id, { name: editNickname.trim() });
-			if (editEmail.trim().toLowerCase() !== user.email.toLowerCase()) {
-				await users.requestEmailChange(editEmail.trim());
+			const email = normalizeEmail(editEmail);
+			if (email !== normalizeEmail(user.email)) {
+				await users.requestEmailChange(email);
 				toast.info('Check your new email address to confirm the change.');
 			}
 			await invalidate('app:profile');
-			await loadProfile();
+
 			editErrorMessage = '';
 			editModalOpen = false;
 		} catch (err) {
@@ -46,55 +44,16 @@
 			editSubmitting = false;
 		}
 	}
-	let user = $state<User>();
-
-	let emailStatus = $derived<'verified' | 'unactivated' | 'pending-change' | undefined>(
-		!user
-			? undefined
-			: user.unverifiedEmail === null
-				? 'verified'
-				: user.unverifiedEmail === user.email
-					? 'unactivated'
-					: 'pending-change'
-	);
-
+	let user = $derived(data.user);
 	$effect(() => {
 		if (!data.user) {
 			goto(resolve('/login'));
 			return;
 		}
 
-		void loadProfile();
-
 		// I use == not === because I'm not sure if it counts string or number
 		if (isPageEdit == '1') editModalOpen = true;
 	});
-
-	async function loadProfile() {
-		try {
-			const res = await fetch('/api/v1/account/profile', {
-				headers: {
-					Accept: 'application/json',
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${data.token}`
-				}
-			});
-
-			if (!res.ok) {
-				errorMessage = await apiErrorMessage(res);
-				return;
-			}
-			const payload: ApiResponse<User> = await res.json();
-
-			errorMessage = '';
-
-			user = payload.data;
-		} catch {
-			errorMessage = 'Unable to complete the request. Please try again.';
-		} finally {
-			isLoading = false;
-		}
-	}
 
 	let passwordModalOpen = $state(false);
 	let newPassword = $state('');
@@ -144,12 +103,12 @@
 			class="btn absolute top-2 right-2 btn-ghost"
 			aria-label="Edit"
 			onclick={() => {
-				editNickname = user?.nickname ?? '';
+				editNickname = user?.name ?? '';
 				editEmail = user?.email ?? '';
 				editErrorMessage = '';
 				editModalOpen = true;
 			}}
-			disabled={isLoading}
+			disabled={!user}
 		>
 			Edit
 		</button>
@@ -158,42 +117,17 @@
 				<h1 class="text-2xl font-bold text-base-content">Profile</h1>
 			</div>
 
-			{#if isLoading}
-				<div class="flex w-full items-center justify-center">
-					<span class="loading"></span>
-				</div>
-			{:else if errorMessage}
-				<div role="alert" class="alert alert-soft py-2.5 text-sm alert-error">
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-5 w-5 shrink-0 stroke-current"
-						fill="none"
-						viewBox="0 0 24 24"
-					>
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-width="2"
-							d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-						/>
-					</svg>
-					<span class="whitespace-pre-line">{errorMessage}</span>
-				</div>
-			{/if}
-
-			{#if (!errorMessage || !isLoading) && user}
+			{#if user}
 				<div class="flex flex-col items-center gap-2 text-center">
 					<Avatar
 						id={user.id}
-						name={user.nickname}
-						initials={user.initials[0]}
+						name={user.name}
+						initials={user.name[0]}
 						sizeClass="size-16 text-xl"
 					/>
-					<h2 class="text-lg font-semibold text-base-content">{user.nickname || 'Unnamed'}</h2>
-					{#if emailStatus === 'unactivated'}
+					<h2 class="text-lg font-semibold text-base-content">{user.name || 'Unnamed'}</h2>
+					{#if !user.verified}
 						<span class="badge badge-soft badge-warning">Account not activated</span>
-					{:else if emailStatus === 'pending-change'}
-						<span class="badge badge-soft badge-info">Email change pending</span>
 					{:else}
 						<span class="badge badge-soft badge-success">Verified</span>
 					{/if}
@@ -209,15 +143,6 @@
 						</dd>
 					</div>
 
-					{#if user.unverifiedEmail}
-						<div class="flex items-center justify-between gap-4">
-							<dt class="shrink-0 text-base-content/60">Pending email</dt>
-							<dd class="min-w-0 flex-1 truncate text-right font-medium text-warning">
-								{user.unverifiedEmail}
-							</dd>
-						</div>
-					{/if}
-
 					<div class="flex items-center justify-between gap-4">
 						<dt class="shrink-0 text-base-content/60">User ID</dt>
 						<dd
@@ -230,7 +155,7 @@
 					<div class="flex items-center justify-between gap-4">
 						<dt class="shrink-0 text-base-content/60">Member since</dt>
 						<dd class="shrink-0 text-right font-medium text-base-content">
-							{new Date(user.createdAt).toLocaleDateString(undefined, {
+							{new Date(user.created).toLocaleDateString(undefined, {
 								year: 'numeric',
 								month: 'long',
 								day: 'numeric'
@@ -238,11 +163,11 @@
 						</dd>
 					</div>
 
-					{#if user.updatedAt}
+					{#if user.updated}
 						<div class="flex items-center justify-between gap-4">
 							<dt class="shrink-0 text-base-content/60">Last updated</dt>
 							<dd class="shrink-0 text-right font-medium text-base-content">
-								{new Date(user.updatedAt).toLocaleDateString(undefined, {
+								{new Date(user.updated).toLocaleDateString(undefined, {
 									year: 'numeric',
 									month: 'long',
 									day: 'numeric'
@@ -252,7 +177,7 @@
 					{/if}
 				</dl>
 
-				{#if emailStatus === 'pending-change' || emailStatus === 'unactivated'}
+				{#if !user.verified}
 					<div class="text-center">
 						<ResendVerificationEmailAlert onlyButton {user} token={data.token!} />
 					</div>

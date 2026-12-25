@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { normalizeEmail, pb } from '#lib/pb.ts';
 	import { apiErrorMessage } from '#lib/errors.ts';
 	import type { ApiResponse, Workspace } from '#lib/type.ts';
 	import FormModal from './FormModal.svelte';
@@ -15,6 +16,11 @@
 	async function submit() {
 		if (submitting) return;
 		errorMessage = '';
+
+		if (email === pb.authStore.record?.email) {
+			errorMessage = "You can't invite yourself";
+			return;
+		}
 		if (link) {
 			try {
 				await navigator.clipboard.writeText(link);
@@ -34,7 +40,7 @@
 					'Content-Type': 'application/json',
 					Authorization: `Bearer ${token}`
 				},
-				body: JSON.stringify({ email })
+				body: JSON.stringify({ email: normalizeEmail(email) })
 			});
 			if (!res.ok) {
 				errorMessage = await apiErrorMessage(res);

@@ -8,22 +8,18 @@ export interface Person {
 	initials: string;
 }
 
-export interface User extends Person {
+export interface User {
+	id: string;
+	name: string;
 	email: string;
-	unverifiedEmail: string | null;
-	createdAt: string;
-	updatedAt: string | null;
+	verified: boolean;
+	created: string;
+	updated: string;
 }
 
 export interface UserData {
 	user?: User;
 	token?: string;
-}
-
-export interface AuthData {
-	user: User;
-	token: string;
-	status?: 'authenticated';
 }
 
 export type WorkspaceRole = 'owner' | 'admin' | 'member';
@@ -48,12 +44,12 @@ export interface Channel {
 	createdAt: string;
 }
 
-export type ChatChannel = Pick<Channel, 'id' | 'name'> & Partial<Pick<Channel, 'description'>>; // Actually I even don't know what it is
+export type ChatChannel = Pick<Channel, 'id' | 'name'> & Partial<Pick<Channel, 'description'>>;
 
 export interface Message {
 	id: string;
 	channelId: string;
-	sequence: number;
+
 	content: string;
 	createdAt: string;
 	sender: Person;

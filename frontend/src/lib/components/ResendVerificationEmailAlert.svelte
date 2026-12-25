@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { users, accountError } from '#lib/pb.ts';
+	import { users, accountError, normalizeEmail } from '#lib/pb.ts';
 	import type { User } from '#lib/type.ts';
 
 	let { user, token, onlyButton }: { user?: User; token: string; onlyButton?: boolean } = $props();
 
-	let isVerified = $derived(user?.unverifiedEmail === null);
+	let isVerified = $derived(user?.verified);
 
 	let disabled = $state(false);
 	let loading = $state(false);
@@ -39,7 +39,7 @@
 
 		try {
 			if (!token || !user) return;
-			await users.requestVerification(user.email);
+			await users.requestVerification(normalizeEmail(user.email));
 			startCooldown();
 		} catch (err) {
 			errorMessage = accountError(err);

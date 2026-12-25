@@ -2,7 +2,7 @@
 
 PidanChat runs one Go process. PocketBase 0.42.1 owns authentication, email templates, the admin dashboard, the SSE broker and SQLite connections. The SvelteKit SPA uses the PocketBase JS SDK for accounts and realtime, and the versioned [chat API](api.md) for business operations. Go embeds the static build including the _app directory.
 
-[Chat tables](../migrations/schema.sql) are ordinary SQLite tables in the PocketBase data database. Only Go routes expose them. PocketBase collection rules cover records managed by the built-in APIs. Custom routes check [authorization](authorization.md) explicitly. The subscription hook checks membership before registering a chat topic.
+The [chat migration](../migrations/002_chat.go) creates nine native base collections with relation fields, indexes, automatic timestamps and read rules. Go handlers authorize business writes inside transactions. PocketBase manages relation cascades. The SDK handles account state and filtered message subscriptions.
 
 Use [the source build steps](../README.md#build-from-source), then run:
 

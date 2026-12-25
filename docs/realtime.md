@@ -1,7 +1,7 @@
 # Realtime
 
-The browser subscribes to chat/{channelId} using PocketBase SSE. The Go subscription hook checks the verified account, active workspace membership and public channel. Each committed message sends only an empty JSON notification to eligible clients. The body is fetched again through the scoped HTTP route.
+The browser subscribes to the messages collection with the active channel filter and requests only the record ID. The messages list rule checks the verified account, active membership, public channel and empty topic for delivery. Channel filters only reduce traffic. They do not grant access.
 
-The visible client refreshes on subscription, reconnect, notification, tab visibility and a 30-second fallback. It replaces the last 50 messages and discards stale responses. Older history can be fetched using the before cursor. This is a latest-window client, not an offline archive. An existing SSE connection may remain open after removal. The server checks access again before sending new signals, and subsequent history reads fail. Previously delivered data cannot be recalled.
+The client reloads the newest 50 messages through the scoped HTTP endpoint after a record event, subscription, reconnect, visibility change or 30-second fallback. Changing channels releases the old subscription. Removed members lose access to future records and history. Previously received data cannot be recalled.
 
-Use a single process. The broker is in memory. Test network interruptions and SSE proxy buffering before deployment.
+Run one process per data directory and disable proxy buffering for /api/realtime.

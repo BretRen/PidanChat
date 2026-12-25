@@ -2,6 +2,7 @@ node_modules/
 build/
 dist/
 pb_data/
+pidan_data/
 pb_migrations/
 pidanchat
 pidanchat.exe

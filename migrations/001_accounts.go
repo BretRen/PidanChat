@@ -1,13 +1,9 @@
 package migrations
 
 import (
-	_ "embed"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	m "ganigeorgiev.com/pocketbase/pocketbase/migrations"
 )
-
-//go:embed schema.sql
-var schema string
 
 func init() {
 	m.Register(func(app core.App) error {
@@ -29,10 +25,6 @@ func init() {
 		settings := app.Settings()
 		settings.Meta.AppName = "PidanChat"
 		settings.RateLimits.Enabled = true
-		if err = app.Save(settings); err != nil {
-			return err
-		}
-		_, err = app.DB().NewQuery(schema).Execute()
-		return err
+		return app.Save(settings)
 	}, nil)
 }

@@ -1,19 +1,19 @@
+import { ClientResponseError } from 'pocketbase';
+import { pb, users } from '#lib/pb.ts';
+import type { User, UserData } from '#lib/type.ts';
+import type { LayoutLoad } from './$types';
 export const prerender = false;
 export const ssr = false;
-import { pb } from '#lib/pb.ts';
-import type { ApiResponse, User, UserData } from '#lib/type.ts';
-import type { LayoutLoad } from './$types';
 
-export const load: LayoutLoad = async ({ fetch, depends }): Promise<UserData> => {
+export const load: LayoutLoad = async ({ depends }): Promise<UserData> => {
 	depends('app:profile');
-	const token = pb.authStore.token;
-	if (!token) return {};
-	const res = await fetch('/api/v1/account/profile', { headers: { Authorization: token } });
-	if (res.status === 401) {
+	if (!pb.authStore.isValid) return {};
+	try {
+		const { record, token } = await users.authRefresh<User>();
+		return { user: record, token };
+	} catch (err) {
+		if (!(err instanceof ClientResponseError) || err.status !== 401) throw err;
 		pb.authStore.clear();
 		return {};
 	}
-	if (!res.ok) throw new Error('Could not load your profile');
-	const payload: ApiResponse<User> = await res.json();
-	return { user: payload.data, token };
 };

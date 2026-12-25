@@ -99,7 +99,7 @@
 		{#if onLogout}
 			<li class="my-1 border-t border-base-200"></li>
 			<li>
-				<button type="button" class="text-error" onclick={handleLogout}>Sign out everywhere</button>
+				<button type="button" class="text-error" onclick={handleLogout}>Sign out</button>
 			</li>
 		{/if}
 	</ul>

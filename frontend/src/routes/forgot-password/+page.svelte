@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { users, accountError } from '#lib/pb.ts';
+	import { users, accountError, normalizeEmail } from '#lib/pb.ts';
 
 	let email = $state('');
 
@@ -23,7 +23,7 @@
 		isLoading = true;
 
 		try {
-			await users.requestPasswordReset(email.trim());
+			await users.requestPasswordReset(normalizeEmail(email));
 			isSuccess = true;
 			errorMessage = '';
 		} catch (err) {

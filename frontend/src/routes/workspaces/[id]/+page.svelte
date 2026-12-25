@@ -66,7 +66,7 @@
 		requestMessages(activeChannel.id);
 	});
 
-	// Events signal a change. Only the scoped HTTP endpoint returns message bodies.
+	// Refresh sender information after a scoped record event.
 	$effect(() => {
 		const channelId = activeChannel?.id;
 		if (!channelId || !chat?.token) return;
@@ -74,8 +74,12 @@
 		const refresh = () => {
 			if (!stopped && !document.hidden) void requestMessages(channelId);
 		};
-		const sub = pb.realtime
-			.subscribe('chat/' + channelId, refresh)
+		const sub = pb
+			.collection('messages')
+			.subscribe('*', refresh, {
+				filter: pb.filter('channel_id = {:channelId}', { channelId }),
+				fields: 'id'
+			})
 			.then((unsubscribe) => {
 				if (stopped) void unsubscribe();
 				else refresh();

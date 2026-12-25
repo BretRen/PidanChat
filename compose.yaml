@@ -5,6 +5,6 @@ services:
     ports:
       - "127.0.0.1:8090:8090"
     volumes:
-      - pidanchat_go:/data
+      - pidanchat_native:/data
 volumes:
-  pidanchat_go:
+  pidanchat_native:

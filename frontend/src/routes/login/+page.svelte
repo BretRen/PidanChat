@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { users, accountError } from '#lib/pb.ts';
+	import { users, accountError, normalizeEmail } from '#lib/pb.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 
@@ -33,7 +33,7 @@
 		isLoading = true;
 
 		try {
-			await users.authWithPassword(email.trim(), password);
+			await users.authWithPassword(normalizeEmail(email), password);
 			isSuccess = true;
 			errorMessage = '';
 

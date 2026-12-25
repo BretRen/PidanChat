@@ -3,13 +3,15 @@ package chat
 import (
 	"encoding/json"
 	"fmt"
-	"ganigeorgiev.com/pocketbase/pocketbase/apis"
-	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"net/http"
 	"net/http/httptest"
-	_ "pdnode.com/x/pidanchat/migrations"
 	"strings"
 	"testing"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+
+	_ "pdnode.com/x/pidanchat/migrations"
 )
 
 type suite struct {
@@ -28,6 +30,7 @@ func setup(t *testing.T) suite {
 	if err := a.RunAllMigrations(); err != nil {
 		t.Fatal(err)
 	}
+	Hooks(a)
 	r, err := apis.NewRouter(a)
 	if err != nil {
 		t.Fatal(err)
@@ -153,4 +156,112 @@ func TestRolesAndIsolation(t *testing.T) {
 	s.call(guest, "PATCH", ws, `{"name":"Revoked"}`, 404)
 	s.call(owner, "DELETE", ws, "", 204)
 	s.call(owner, "GET", ws, "", 404)
+}
+
+func TestCollectionAccess(t *testing.T) {
+	s := setup(t)
+	owner, guest := s.user("owner"), s.user("guest")
+	ws := s.workspace(owner, "alpha")
+	other := s.workspace(guest, "beta")
+	channel := s.call(owner, "GET", ws+"/channels", "", 200).([]any)[0].(object)["id"].(string)
+	msg := s.call(owner, "POST", ws+"/channels/"+channel+"/messages", `{"content":"hello"}`, 201).(object)
+	if msg["createdAt"] == "" {
+		t.Fatal("missing timestamp")
+	}
+	call := func(user *core.Record, method, path string, status int) object {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/collections/"+path, strings.NewReader("{}"))
+		token, err := user.NewAuthToken()
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		s.h.ServeHTTP(w, req)
+		if w.Code != status {
+			t.Fatalf("%s %s got %d want %d %s", method, path, w.Code, status, w.Body.String())
+		}
+		var data object
+		if err := json.Unmarshal(w.Body.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	call(owner, "GET", "workspaces/records/"+strings.TrimPrefix(ws, "/workspaces/"), 200)
+	call(owner, "GET", "channels/records/"+channel, 200)
+	path := "messages/records/" + msg["id"].(string)
+	call(owner, "GET", path, 200)
+	call(guest, "GET", path, 404)
+	call(guest, "GET", "workspaces/records/"+strings.TrimPrefix(other, "/workspaces/"), 200)
+	call(owner, "GET", "workspace_invitations/records", 403)
+	call(guest, "POST", "workspace_member_roles/records", 403)
+	call(owner, "POST", "messages/records", 403)
+	s.call(guest, "POST", s.invite(owner, ws, guest), "", 204)
+	call(guest, "GET", path, 200)
+	self := s.call(guest, "GET", ws, "", 200).(object)
+	s.call(owner, "DELETE", ws+"/members/"+self["membershipId"].(string), "", 204)
+	call(guest, "GET", path, 404)
+	for _, name := range []string{"messages", "workspace_member_roles"} {
+		if call(guest, "GET", name+"/records", 200)["totalItems"] != float64(0) {
+			t.Fatal("leak", name)
+		}
+	}
+}
+
+func TestDashboardCollections(t *testing.T) {
+	s := setup(t)
+	owner := s.user("owner")
+	ws := s.workspace(owner, "demo")
+	s.invite(owner, ws, s.user("guest"))
+	c, err := s.a.FindCollectionByNameOrId("_superusers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin := core.NewRecord(c)
+	admin.SetEmail("admin@example.invalid")
+	admin.SetRandomPassword()
+	if err := s.a.Save(admin); err != nil {
+		t.Fatal(err)
+	}
+	token, err := admin.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"workspaces", "workspace_members", "workspace_roles", "workspace_member_roles", "workspace_invitations", "channels", "channel_members", "topics", "messages"} {
+		req := httptest.NewRequest("GET", "/api/collections/"+name+"/records", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		s.h.ServeHTTP(w, req)
+		if w.Code != 200 || strings.Contains(w.Body.String(), "token_hash") {
+			t.Fatalf("unexpected dashboard response for %s, status %d", name, w.Code)
+		}
+	}
+}
+
+func TestNativeHistoryCursor(t *testing.T) {
+	s := setup(t)
+	owner := s.user("owner")
+	ws := s.workspace(owner, "home")
+	ch := s.call(owner, "GET", ws+"/channels", "", 200).([]any)[0].(object)["id"].(string)
+	path := ws + "/channels/" + ch + "/messages"
+	for _, body := range []string{`{"content":"first"}`, `{"content":"second"}`} {
+		s.call(owner, "POST", path, body, 201)
+	}
+	all := s.call(owner, "GET", path, "", 200).([]any)
+	if len(all) != 2 {
+		t.Fatal("missing messages")
+	}
+	page := s.call(owner, "GET", path+"?before="+all[1].(object)["id"].(string), "", 200).([]any)
+	if len(page) != 1 || page[0].(object)["id"] != all[0].(object)["id"] {
+		t.Fatal("wrong cursor boundary")
+	}
+	s.call(owner, "GET", path+"?before=1", "", 404)
+}
+func TestNativeUniqueNames(t *testing.T) {
+	s := setup(t)
+	owner := s.user("owner")
+	ws := s.workspace(owner, "home")
+	s.call(owner, "POST", "/workspaces", `{"name":"Other","slug":"home"}`, 409)
+	s.call(owner, "POST", ws+"/channels", `{"name":"general"}`, 409)
 }

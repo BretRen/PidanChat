@@ -24,9 +24,24 @@ type actor struct {
 }
 
 func (m actor) can(key string) bool {
-	return key == "" || m.Role == "owner" || key != ownerOnly && slices.Contains(m.Permissions, key)
+	//return key == "" || m.Role == "owner" || key != ownerOnly && slices.Contains(m.Permissions, key)
+	// Well it so short! I think the below is better
+	if key == "" {
+		return true
+	}
+
+	if m.Role == "owner" {
+		return true
+	}
+
+	if key == ownerOnly {
+		return false
+	}
+
+	return slices.Contains(m.Permissions, key)
 }
 
+// Well, to be honestly I don't even know how it work
 // A role name never establishes ownership. Aggregate all active grants in one query.
 const membershipQuery = `SELECT w.id,w.name,w.slug,w.owner_id,w.created_at,m.id AS membership,
  CASE WHEN w.owner_id=m.user_id THEN 'owner' WHEN max(r.is_system AND r.key='admin') THEN 'admin' ELSE 'member' END AS label,
@@ -49,7 +64,10 @@ type membership struct {
 }
 
 func (r membership) actor() (actor, error) {
+	// Transfer to `actor`
 	m := actor{ID: r.ID, Name: r.Name, Slug: r.Slug, Owner: r.Owner, Created: r.Created, Member: r.Member, Role: r.Role}
+
+	// Owner
 	if m.Role == "owner" {
 		m.Permissions = grants
 		return m, nil
@@ -58,6 +76,7 @@ func (r membership) actor() (actor, error) {
 	return m, err
 }
 
+// What is the identity of user in workspace <ws> and what permissions does it have?
 func resolve(a app, ws, user string) (actor, error) {
 	var r membership
 	err := a.DB().NewQuery(membershipQuery + " AND w.id={:w} GROUP BY m.id").Bind(params{"w": ws, "u": user}).One(&r)
@@ -67,10 +86,11 @@ func resolve(a app, ws, user string) (actor, error) {
 	return r.actor()
 }
 
+// code = 67
+// ----
 type result struct {
-	code   int
-	data   any
-	notify string
+	code int
+	data any
 }
 type action func(app, *event, actor) (result, error)
 
@@ -99,16 +119,15 @@ func scope(key string, fn action) func(*event) error {
 		if err != nil {
 			return err
 		}
-		if res.notify != "" {
-			notify(e.App, res.notify)
-		}
 		if res.code == 204 {
 			return e.NoContent(204)
 		}
 		return ok(e, res.code, res.data)
 	}
+
 }
 
+// List all workspace 'I' have
 func list(e *event) error {
 	var rows []membership
 	err := e.App.DB().NewQuery(membershipQuery + " GROUP BY m.id ORDER BY m.joined_at DESC").Bind(params{"u": e.Auth.Id}).All(&rows)
@@ -126,12 +145,7 @@ func list(e *event) error {
 	return ok(e, 200, out)
 }
 
-func seedRoles(a app, ws string) error {
-	return exec(a, `INSERT INTO workspace_roles(id,workspace_id,key,name,permissions,is_system) VALUES
- ({:a},{:w},'admin','Admin','["workspace.update","members.invite","messages.send"]',1),
- ({:m},{:w},'member','Member','["messages.send"]',1)`, params{"w": ws, "a": id(), "m": id()})
-}
-
+// Well, create workspace
 func create(e *event) error {
 	var b struct{ Name, Slug string }
 	if err := body(e, &b); err != nil {
@@ -141,22 +155,28 @@ func create(e *event) error {
 	if !valid(b.Name, 3, 50) || !valid(b.Slug, 3, 48) || !slugPattern.MatchString(b.Slug) {
 		return fail(422, "Invalid name or slug")
 	}
-	ws := id()
-	p := params{"w": ws, "u": e.Auth.Id, "n": b.Name, "s": b.Slug, "t": now(), "m": id(), "c": id()}
+	var ws string
+
+	// When I look at these codes: o((⊙﹏⊙))o. w(ﾟДﾟ)w
 	err := e.App.RunInTransaction(func(tx app) error {
-		if err := exec(tx, "INSERT INTO workspaces VALUES({:w},{:n},{:s},{:u},{:t})", p); err != nil {
-			if strings.Contains(err.Error(), "workspaces.slug") {
+		workspace, err := createRecord(tx, "workspaces", object{"name": b.Name, "slug": b.Slug, "owner_id": e.Auth.Id})
+		if err != nil {
+			if uniqueConflict(err) {
 				return fail(409, "Slug is already taken")
 			}
 			return err
 		}
-		if err := exec(tx, "INSERT INTO workspace_members VALUES({:m},{:w},{:u},1,{:t})", p); err != nil {
+		ws = workspace.Id
+		if _, err := createRecord(tx, "workspace_members", object{"workspace_id": ws, "user_id": e.Auth.Id, "status": 1, "joined_at": now()}); err != nil {
 			return err
 		}
-		if err := seedRoles(tx, ws); err != nil {
-			return err
+		for name, permissions := range map[string][]string{"Admin": {"workspace.update", "members.invite", "messages.send"}, "Member": {"messages.send"}} {
+			if _, err := createRecord(tx, "workspace_roles", object{"workspace_id": ws, "key": strings.ToLower(name), "name": name, "permissions": permissions, "is_system": true}); err != nil {
+				return err
+			}
 		}
-		return exec(tx, `INSERT INTO channels(id,workspace_id,name,created_by_id,created_at) VALUES({:c},{:w},'general',{:u},{:t})`, p)
+		_, err = createRecord(tx, "channels", object{"workspace_id": ws, "name": "general", "created_by_id": e.Auth.Id})
+		return err
 	})
 	if err != nil {
 		return err
@@ -168,8 +188,10 @@ func create(e *event) error {
 	return ok(e, 201, m)
 }
 
+// Show workspace by using actor
 func show(_ app, _ *event, m actor) (result, error) { return result{code: 200, data: m}, nil }
 
+// Rename workspace by using actor
 func rename(a app, e *event, m actor) (result, error) {
 	var b struct{ Name string }
 	if err := body(e, &b); err != nil {
@@ -182,6 +204,11 @@ func rename(a app, e *event, m actor) (result, error) {
 	return result{code: 200, data: m}, exec(a, "UPDATE workspaces SET name={:n} WHERE id={:w}", params{"n": m.Name, "w": m.ID})
 }
 
+// Delete workspace by using actor
 func destroy(a app, _ *event, m actor) (result, error) {
-	return result{code: 204}, exec(a, "DELETE FROM workspaces WHERE id={:w} AND owner_id={:u}", params{"w": m.ID, "u": m.Owner})
+	r, err := a.FindFirstRecordByFilter("workspaces", "id={:w} && owner_id={:u}", params{"w": m.ID, "u": m.Owner})
+	if err != nil {
+		return result{}, found(err)
+	}
+	return result{code: 204}, a.Delete(r)
 }

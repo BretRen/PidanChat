@@ -1,11 +1,7 @@
 package chat
 
 import (
-	"ganigeorgiev.com/pocketbase/pocketbase/apis"
-	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"ganigeorgiev.com/pocketbase/pocketbase/tools/subscriptions"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -33,12 +29,14 @@ func newChannel(a app, e *event, m actor) (result, error) {
 	if !valid(name, 1, 80) {
 		return result{}, fail(422, "Invalid channel name")
 	}
-	c := channel{ID: id(), Name: name, Workspace: m.ID, Created: now()}
-	err := exec(a, `INSERT INTO channels(id,name,workspace_id,created_by_id,created_at) VALUES({:id},{:name},{:w},{:u},{:t})`, params{"id": c.ID, "name": name, "w": m.ID, "u": e.Auth.Id, "t": c.Created})
-	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
-		return result{}, fail(409, "Channel already exists")
+	r, err := createRecord(a, "channels", object{"name": name, "workspace_id": m.ID, "created_by_id": e.Auth.Id})
+	if err != nil {
+		if uniqueConflict(err) {
+			return result{}, fail(409, "Channel already exists")
+		}
+		return result{}, err
 	}
-	return result{code: 201, data: c}, err
+	return result{code: 201, data: channel{ID: r.Id, Name: name, Workspace: m.ID, Created: r.GetString("created_at")}}, nil
 }
 
 func publicChannel(a app, ws, c string) error {
@@ -47,8 +45,8 @@ func publicChannel(a app, ws, c string) error {
 }
 
 type message struct {
-	ID      string `json:"id" db:"id"`
-	Seq     int64  `json:"sequence" db:"seq"`
+	ID string `json:"id" db:"id"`
+
 	Channel string `json:"channelId" db:"channel_id"`
 	Text    string `json:"content" db:"content"`
 	Created string `json:"createdAt" db:"created_at"`
@@ -68,17 +66,18 @@ func history(a app, e *event, m actor) (result, error) {
 	}
 	out := []message{}
 	p := params{"c": c, "w": m.ID}
-	q := `SELECT x.id,x.seq,x.channel_id,x.content,x.created_at,x.sender_id,u.name FROM messages x JOIN users u ON u.id=x.sender_id
- JOIN channels c ON c.id=x.channel_id WHERE c.workspace_id={:w} AND c.id={:c} AND c.is_private=0 AND x.topic_id IS NULL`
+	q := `SELECT x.id,x.channel_id,x.content,x.created_at,x.sender_id,u.name FROM messages x JOIN users u ON u.id=x.sender_id
+ JOIN channels c ON c.id=x.channel_id WHERE c.workspace_id={:w} AND c.id={:c} AND c.is_private=0 AND x.topic_id=''`
 	if raw := e.Request.URL.Query().Get("before"); raw != "" {
-		n, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || n < 1 {
-			return result{}, fail(422, "Invalid cursor")
+		var created string
+		if err := row(a, "SELECT created_at FROM messages WHERE id={:id} AND channel_id={:c} AND topic_id=''", params{"id": raw, "c": c}, &created); err != nil {
+			return result{}, found(err)
 		}
-		q += " AND x.seq < {:before}"
-		p["before"] = n
+		q += " AND (x.created_at,x.id)<({:created},{:before})"
+		p["created"] = created
+		p["before"] = raw
 	}
-	err := a.DB().NewQuery(q + " ORDER BY x.seq DESC LIMIT 50").Bind(p).All(&out)
+	err := a.DB().NewQuery(q + " ORDER BY x.created_at DESC,x.id DESC LIMIT 50").Bind(p).All(&out)
 	slices.Reverse(out)
 	for i := range out {
 		out[i].present()
@@ -99,26 +98,11 @@ func post(a app, e *event, m actor) (result, error) {
 	if !valid(text, 1, 4000) {
 		return result{}, fail(422, "Messages must contain 1 to 4000 characters")
 	}
-	msg := message{ID: id(), Channel: c, Text: text, Created: now(), User: e.Auth.Id, Name: e.Auth.GetString("name")}
-	err := row(a, `INSERT INTO messages(id,channel_id,sender_id,content,created_at) VALUES({:id},{:c},{:u},{:text},{:t}) RETURNING seq`, params{"id": msg.ID, "c": c, "u": msg.User, "text": text, "t": msg.Created}, &msg.Seq)
-	msg.present()
-	return result{code: 201, data: msg, notify: c}, err
-}
-
-// SSE carries only an invalidation. HTTP rechecks membership and visibility on every fetch.
-func notify(a app, c string) {
-	topic := "chat/" + c
-	for _, client := range a.SubscriptionsBroker().Clients() {
-		if !client.HasSubscription(topic) {
-			continue
-		}
-		auth, _ := client.Get(apis.RealtimeClientAuthKey).(*core.Record)
-		if auth == nil || auth.Collection().Name != "users" || !auth.Verified() {
-			continue
-		}
-		if !subscriber(a, c, auth.Id) {
-			continue
-		}
-		go client.Send(subscriptions.Message{Name: topic, Data: []byte("{}")})
+	r, err := createRecord(a, "messages", object{"channel_id": c, "sender_id": e.Auth.Id, "content": text})
+	if err != nil {
+		return result{}, err
 	}
+	msg := message{ID: r.Id, Channel: c, Text: text, Created: r.GetString("created_at"), User: e.Auth.Id, Name: e.Auth.GetString("name")}
+	msg.present()
+	return result{code: 201, data: msg}, nil
 }

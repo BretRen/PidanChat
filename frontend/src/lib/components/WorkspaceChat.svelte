@@ -7,11 +7,11 @@
 	import WorkspaceSettings from './WorkspaceSettings.svelte';
 	import Avatar from './Avatar.svelte';
 
-	import type { ChatChannel, Message, Person, Workspace } from '#lib/type.ts';
+	import type { ChatChannel, Message, User, Workspace } from '#lib/type.ts';
 
 	interface Props {
 		workspace: Workspace;
-		user?: Person;
+		user?: User;
 		channels: ChatChannel[];
 		activeChannel?: ChatChannel;
 		messages?: Message[];
@@ -34,6 +34,18 @@
 		sending = false,
 		error
 	}: Props = $props();
+
+	let canSend = $derived(!!activeChannel && !!onSend && !sending);
+
+	let placeholder = $derived(
+		!activeChannel
+			? 'Select a channel'
+			: !onSend
+				? 'You do not have permission to send messages in this channel.'
+				: sending
+					? 'Sending...'
+					: `Message #${activeChannel.name}`
+	);
 </script>
 
 <div
@@ -78,9 +90,9 @@
 
 		{#if user}
 			<div class="hidden items-center gap-3 border-t border-base-300 p-4 md:flex">
-				<Avatar id={user.id} name={user.nickname} initials={user.initials[0]} round="rounded-xl" />
+				<Avatar id={user.id} name={user.name} initials={user.name[0]} round="rounded-xl" />
 				<div class="min-w-0">
-					<p class="truncate text-sm font-semibold">{user.nickname}</p>
+					<p class="truncate text-sm font-semibold">{user.name}</p>
 					<p class="text-xs text-base-content/70">{user.id}</p>
 				</div>
 			</div>
@@ -165,15 +177,15 @@
 					rows="2"
 					required
 					maxlength="4000"
-					disabled={!activeChannel || !onSend || sending}
-					placeholder={activeChannel ? 'Message #' + activeChannel.name : 'Select a channel'}
+					disabled={!canSend}
+					{placeholder}
 					class="min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base outline-none"
 				></textarea>
 				<button
 					type="submit"
 					class="btn rounded-xl btn-primary"
 					aria-label="Send message"
-					disabled={!activeChannel || !onSend || sending}
+					disabled={!canSend}
 				>
 					{#if sending}<span class="loading loading-sm loading-spinner"
 						></span>{:else}<SendHorizontal size={17} />{/if}

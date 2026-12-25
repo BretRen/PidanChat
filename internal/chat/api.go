@@ -1,30 +1,61 @@
 package chat
 
 import (
-	"crypto/rand"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
+
+// I love these help function because they so helpful
 
 type event = core.RequestEvent
 type app = core.App
 type params = dbx.Params
+
+// JS: [object object]
+
 type object = map[string]any
 
-func id() string { var b [18]byte; rand.Read(b[:]); return base64.RawURLEncoding.EncodeToString(b[:]) }
+func now() string { return types.NowDateTime().String() }
 
-func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+func uniqueConflict(err error) bool {
+	var fields validation.Errors
+	if !errors.As(err, &fields) {
+		return false
+	}
+	for _, field := range fields {
+		var issue validation.Error
+		if errors.As(field, &issue) && issue.Code() == "validation_not_unique" {
+			return true
+		}
+	}
+	return false
+}
+
+func createRecord(a app, collection string, fields object) (*core.Record, error) {
+	c, err := a.FindCollectionByNameOrId(collection)
+	if err != nil {
+		return nil, err
+	}
+	r := core.NewRecord(c)
+	for key, value := range fields {
+		r.Set(key, value)
+	}
+	if err := a.Save(r); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
 
 func fail(status int, msg string) error { return router.NewApiError(status, msg, nil) }
 
@@ -72,7 +103,7 @@ func body(e *event, dst any) error {
 
 func Register(r *router.Router[*event]) {
 	g := r.Group("/api/v1").Bind(apis.RequireAuth("users"))
-	g.GET("/account/profile", profile)
+
 	g.POST("/account/logout", logout)
 	g.GET("/workspaces", list)
 	g.POST("/workspaces", create).BindFunc(verified)
@@ -103,15 +134,6 @@ func verified(e *event) error {
 		return fail(403, "Verify your email first")
 	}
 	return e.Next()
-}
-
-func profile(e *event) error {
-	u := e.Auth
-	var pending any
-	if !u.Verified() {
-		pending = u.Email()
-	}
-	return ok(e, 200, object{"id": u.Id, "nickname": u.GetString("name"), "initials": initials(u.GetString("name")), "email": u.Email(), "unverifiedEmail": pending, "createdAt": u.GetString("created"), "updatedAt": u.GetString("updated")})
 }
 
 func logout(e *event) error {

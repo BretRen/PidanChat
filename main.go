@@ -2,12 +2,14 @@ package main
 
 import (
 	"embed"
+	"io/fs"
+	"log"
+
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/plugins/migratecmd"
-	"io/fs"
-	"log"
+
 	"pdnode.com/x/pidanchat/internal/chat"
 	_ "pdnode.com/x/pidanchat/migrations"
 )
@@ -16,10 +18,9 @@ import (
 var web embed.FS
 
 func main() {
-	app := pocketbase.New()
+	app := pocketbase.NewWithConfig(pocketbase.Config{DefaultDataDir: "pidan_data"})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Automigrate: false})
 	chat.Hooks(app)
-	app.RootCmd.AddCommand(chat.ImportCommand(app))
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		dist, err := fs.Sub(web, "frontend/build")
 		if err != nil {

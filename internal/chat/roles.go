@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 type role struct {
@@ -36,7 +38,7 @@ func saveRole(a app, e *event, m actor) (result, error) {
 	code := 200
 	if r.ID == "" {
 		code = 201
-		r.ID = id()
+		r.ID = core.GenerateDefaultRandomId()
 		r.Key = "custom-" + r.ID
 	} else {
 		err := row(a, "SELECT key,name,permissions FROM workspace_roles WHERE workspace_id={:w} AND id={:r} AND is_system=0", params{"w": m.ID, "r": r.ID}, &r.Key, &r.Name, &r.Raw)
@@ -65,15 +67,18 @@ func saveRole(a app, e *event, m actor) (result, error) {
 	r.Permissions = json.RawMessage(r.Raw)
 	q := "UPDATE workspace_roles SET name={:n},permissions={:p} WHERE id={:r} AND workspace_id={:w} AND is_system=0"
 	if code == 201 {
-		q = "INSERT INTO workspace_roles VALUES({:r},{:w},{:k},{:n},{:p},0)"
+		_, err := createRecord(a, "workspace_roles", object{"id": r.ID, "workspace_id": m.ID, "key": r.Key, "name": r.Name, "permissions": r.Permissions})
+		return result{code: code, data: r}, err
 	}
 	return result{code: code, data: r}, exec(a, q, params{"r": r.ID, "w": m.ID, "k": r.Key, "n": r.Name, "p": r.Raw})
 }
 
 func deleteRole(a app, e *event, m actor) (result, error) {
-	var deleted string
-	err := row(a, "DELETE FROM workspace_roles WHERE workspace_id={:w} AND id={:r} AND is_system=0 RETURNING id", params{"w": m.ID, "r": e.Request.PathValue("role")}, &deleted)
-	return result{code: 204}, found(err)
+	r, err := a.FindFirstRecordByFilter("workspace_roles", "workspace_id={:w} && id={:r} && is_system=false", params{"w": m.ID, "r": e.Request.PathValue("role")})
+	if err != nil {
+		return result{}, found(err)
+	}
+	return result{code: 204}, a.Delete(r)
 }
 
 type member struct {
@@ -103,7 +108,8 @@ func assign(a app, e *event, m actor) (result, error) {
 	if err != nil {
 		return result{}, found(err)
 	}
-	q := "INSERT INTO workspace_member_roles VALUES({:w},{:m},{:r}) ON CONFLICT DO NOTHING"
+	p["id"] = core.GenerateDefaultRandomId()
+	q := "INSERT INTO workspace_member_roles(id,workspace_id,membership_id,role_id) VALUES({:id},{:w},{:m},{:r}) ON CONFLICT(membership_id,role_id) DO NOTHING"
 	if e.Request.Method == "DELETE" {
 		q = "DELETE FROM workspace_member_roles WHERE workspace_id={:w} AND membership_id={:m} AND role_id={:r}"
 	}
@@ -131,7 +137,7 @@ func remove(a app, e *event, m actor) (result, error) {
 		"UPDATE workspace_members SET status=4 WHERE workspace_id={:w} AND id={:m}",
 		"DELETE FROM workspace_member_roles WHERE workspace_id={:w} AND membership_id={:m}",
 		"DELETE FROM channel_members WHERE user_id={:u} AND channel_id IN (SELECT id FROM channels WHERE workspace_id={:w})",
-		"UPDATE workspace_invitations SET revoked_at={:t} WHERE workspace_id={:w} AND (created_by={:m} OR email={:email} COLLATE NOCASE) AND accepted_at IS NULL",
+		"UPDATE workspace_invitations SET revoked_at={:t} WHERE workspace_id={:w} AND (created_by={:m} OR email={:email} COLLATE NOCASE) AND accepted_at=''",
 	} {
 		if err := exec(a, q, p); err != nil {
 			return result{}, err

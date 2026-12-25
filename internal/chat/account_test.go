@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
@@ -31,8 +32,9 @@ func TestAccountLifecycle(t *testing.T) {
 		return out
 	}
 	email := "account@example.invalid"
-	password := id()
-	call("records", object{"name": "Demo", "email": email, "password": password, "passwordConfirm": password}, 200)
+	password := rand.Text()
+	call("records", object{"name": "Demo", "email": "Account@Example.INVALID", "password": password, "passwordConfirm": password}, 200)
+	call("records", object{"name": "Duplicate", "email": email, "password": password, "passwordConfirm": password}, 400)
 	login := call("auth-with-password", object{"identity": email, "password": password}, 200)
 	u, err := s.a.FindAuthRecordByEmail("users", email)
 	if err != nil {
@@ -55,15 +57,25 @@ func TestAccountLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pass := id()
+	pass := rand.Text()
 	change := object{"token": reset, "password": pass, "passwordConfirm": pass}
 	call("confirm-password-reset", change, 204)
 	call("confirm-password-reset", change, 400)
-	req := httptest.NewRequest("GET", "/api/v1/account/profile", nil)
+	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "Bearer "+login["token"].(string))
 	w := httptest.NewRecorder()
 	s.h.ServeHTTP(w, req)
 	if w.Code != 401 {
 		t.Fatal("old session survived reset")
 	}
+	u, err = s.a.FindAuthRecordByEmail("users", email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changeEmail, err := u.NewEmailChangeToken("Changed@Example.INVALID")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call("confirm-email-change", object{"token": changeEmail, "password": pass}, 204)
+	call("auth-with-password", object{"identity": "changed@example.invalid", "password": pass}, 200)
 }
