@@ -1,13 +1,10 @@
-name: PidanChat
+name: PidanChat Go
 on:
   push:
-    branches: [main]
+    branches: [main, feat/go-pocketbase]
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
-
-concurrency:
-  group: pidanchat-${{ startsWith(github.ref, 'refs/tags/') && 'release' || github.ref }}
-  cancel-in-progress: false
 
 jobs:
   verify:
@@ -18,109 +15,31 @@ jobs:
       - uses: https://code.forgejo.org/actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install pnpm
-        run: npm install -g pnpm@12.23.0
-      - name: Install locked dependencies
-        env:
-          PLUS_NPMRC: ${{ secrets.PLUS_NPMRC }}
-        run: sh deploy/ci-node.sh install
-      - name: Check, test and build API and SPA
-        run: sh deploy/ci-node.sh verify
-
-  images:
-    needs: verify
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-    runs-on: pidanchat-images
-    container:
-      image: docker:29-cli
-    steps:
-      - name: Check Docker access and install checkout runtime
-        run: |
-          docker info >/dev/null || { echo "Configure an isolated Docker daemon for the image runner"; exit 1; }
-          docker buildx version
-          apk add --no-cache nodejs git
-      - uses: https://code.forgejo.org/actions/checkout@v4
+      - uses: https://github.com/actions/setup-go@v6
         with:
-          persist-credentials: false
-      - name: Publish API and web images
-        env:
-          RELEASE_TAG: ${{ forgejo.ref_name }}
-          PLUS_NPMRC_CONTENT: ${{ secrets.PLUS_NPMRC }}
-          REGISTRY_USER: ${{ vars.REGISTRY_USER || 'Pdnode' }}
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-        run: sh deploy/ci-publish.sh
-
-  release:
-    needs: images
-    runs-on: docker
-    container:
-      image: node:26-bookworm
-    steps:
-      - uses: https://code.forgejo.org/actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Package source and generate notes
-        id: notes
-        env:
-          RELEASE_TAG: ${{ forgejo.ref_name }}
+          go-version-file: go.mod
+          cache: false
+      - name: Build embedded client
         run: |
-          set -eu
-          mkdir -p dist/release
-          git archive --format=tar.gz --prefix=pidanchat/ -o dist/release/pidanchat-source.tar.gz HEAD -- \
-            .adonisjs .dockerignore .env.example .env.test .gitignore .npmrc .prettierignore \
-            Dockerfile LICENSE README.md ace.js adonisrc.ts app bin compose.yaml compose.registry.yaml config database \
-            deploy docs eslint.config.js frontend package.json pnpm-lock.yaml pnpm-workspace.yaml \
-            providers resources start tests tsconfig.json
-          version=${RELEASE_TAG#v}
-          sed "s/PIDANCHAT_VERSION:-latest/PIDANCHAT_VERSION:-$version/g" compose.registry.yaml > dist/release/compose.yaml
-          cp deploy/env.example dist/release/env.example
-          (cd dist/release && sha256sum pidanchat-source.tar.gz compose.yaml env.example > SHA256SUMS)
-          previous=$(git describe --tags --match 'v*' --abbrev=0 HEAD^ 2>/dev/null || true)
-          delimiter=$(openssl rand -hex 16)
-          {
-            echo "notes<<$delimiter"
-            echo "Download compose.yaml and env.example. Configure .env.production.local, then run docker compose up -d."
-            echo "Images: git.pdnode.com/pdnode/pidanchat-api:$version and git.pdnode.com/pdnode/pidanchat-web:$version."
-            echo "Only source builds require Plus registry credentials."
-            echo
-            git log --no-merges --format='- %s (%h)' "${previous:+$previous..}HEAD" -n 50
-            echo "$delimiter"
-          } >> "$GITHUB_OUTPUT"
+          npm install -g pnpm@12.23.0
+          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir frontend run check
+          pnpm --dir frontend run lint
+          pnpm --dir frontend run build
+      - name: Verify server
+        run: |
+          go mod verify
+          go vet ./...
+          go test ./...
+          go build -o pidanchat .
+      - name: Cross compile
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        run: sh deploy/release.sh
       - uses: https://code.forgejo.org/actions/forgejo-release@v2
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
         with:
           direction: upload
           release-dir: dist/release
           tag: ${{ forgejo.ref_name }}
           token: ${{ forgejo.token }}
-          release-notes: ${{ steps.notes.outputs.notes }}
-
-  deploy:
-    needs: verify
-    if: ${{ vars.PIDANCHAT_DEPLOY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: pidanchat
-    steps:
-      - uses: https://code.forgejo.org/actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Build local API and web images
-        env:
-          PLUS_NPMRC_CONTENT: ${{ secrets.PLUS_NPMRC }}
-        run: sh deploy/ci-parallel.sh build
-
-      - name: Deploy and check HTTP endpoints
-        env:
-          PIDANCHAT_PROJECT: ${{ vars.PIDANCHAT_PROJECT }}
-          WEB_PORT: ${{ vars.WEB_PORT }}
-          PRODUCTION_ENV: ${{ secrets.PIDANCHAT_PRODUCTION_ENV }}
-        run: |
-          set -eu
-          : "${PRODUCTION_ENV:?Set PIDANCHAT_PRODUCTION_ENV in Actions secrets}"
-          export GIT_COMMIT="$(git rev-parse HEAD)"
-          umask 077
-          PIDANCHAT_ENV_FILE="$(mktemp /tmp/pidanchat-env.XXXXXXXX)"
-          export PIDANCHAT_ENV_FILE
-          trap 'rm -f "$PIDANCHAT_ENV_FILE"' EXIT
-          printf '%s\n' "$PRODUCTION_ENV" > "$PIDANCHAT_ENV_FILE"
-          unset PRODUCTION_ENV
-          sh deploy/ci-deploy.sh
+          release-notes: PidanChat standalone binaries and SHA-256 checksums. See the migration guide before upgrading from AdonisJS.

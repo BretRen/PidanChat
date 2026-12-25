@@ -4,12 +4,13 @@
 	import Hash from '@lucide/svelte/icons/hash';
 	import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
+	import WorkspaceSettings from './WorkspaceSettings.svelte';
 	import Avatar from './Avatar.svelte';
 
 	import type { ChatChannel, Message, Person, Workspace } from '#lib/type.ts';
 
 	interface Props {
-		workspace: Pick<Workspace, 'name'>;
+		workspace: Workspace;
 		user?: Person;
 		channels: ChatChannel[];
 		activeChannel?: ChatChannel;
@@ -97,6 +98,7 @@
 					<p class="truncate text-sm text-base-content/65">{activeChannel.description}</p>
 				{/if}
 			</div>
+			<WorkspaceSettings {workspace} />
 			{#if onInvite}
 				<button type="button" class="btn border-base-300 btn-outline btn-sm" onclick={onInvite}>
 					<UserPlus size={16} /> Invite

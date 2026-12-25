@@ -4,6 +4,7 @@
 	import type { MenuItem, UserData } from '#lib/type.ts';
 	import AvatarDropdown from '#lib/components/AvatarDropdown.svelte';
 	import { apiErrorMessage } from '#lib/errors.ts';
+	import { pb } from '#lib/pb.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 
 	let { data }: { data: UserData } = $props();
@@ -28,7 +29,7 @@
 		});
 
 		if (res.ok || res.status === 401) {
-			localStorage.removeItem('pdnode_auth_user');
+			pb.authStore.clear();
 			await goto(resolve('/login'), { replaceState: true, invalidateAll: true });
 			return;
 		}

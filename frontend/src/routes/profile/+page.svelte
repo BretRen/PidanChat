@@ -6,6 +6,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import FormModal from '#lib/components/FormModal.svelte';
 	import ResendVerificationEmailAlert from '#lib/components/ResendVerificationEmailAlert.svelte';
+	import { users, pb, accountError } from '#lib/pb.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import NewPasswordField from '#lib/components/NewPasswordField.svelte';
 	import { page } from '$app/state';
@@ -29,29 +30,18 @@
 		event.preventDefault();
 		try {
 			editSubmitting = true;
-			const res = await fetch('/api/v1/account/profile', {
-				method: 'PUT',
-				headers: {
-					Accept: 'application/json',
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${data.token}`
-				},
-				body: JSON.stringify({
-					nickname: editNickname,
-					email: editEmail
-				})
-			});
-			if (!res.ok) {
-				editErrorMessage = await apiErrorMessage(res);
-				return;
+			if (!user) return;
+			await users.update(user.id, { name: editNickname.trim() });
+			if (editEmail.trim().toLowerCase() !== user.email.toLowerCase()) {
+				await users.requestEmailChange(editEmail.trim());
+				toast.info('Check your new email address to confirm the change.');
 			}
-
 			await invalidate('app:profile');
 			await loadProfile();
 			editErrorMessage = '';
 			editModalOpen = false;
-		} catch {
-			editErrorMessage = 'Unable to update profile. Please try again.';
+		} catch (err) {
+			editErrorMessage = accountError(err);
 		} finally {
 			editSubmitting = false;
 		}
@@ -123,31 +113,20 @@
 		}
 		try {
 			passwordSubmitting = true;
-			const res = await fetch('/api/v1/account/password', {
-				method: 'PUT',
-				headers: {
-					Accept: 'application/json',
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${data.token}`
-				},
-				body: JSON.stringify({
-					currentPassword,
-					password: newPassword,
-					passwordConfirmation: confirmPassword
-				})
+			if (!user) return;
+			await users.update(user.id, {
+				oldPassword: currentPassword,
+				password: newPassword,
+				passwordConfirm: confirmPassword
 			});
-			if (!res.ok) {
-				passwordErrorMessage = await apiErrorMessage(res);
-				return;
-			}
-
+			pb.authStore.clear();
 			passwordErrorMessage = '';
 			passwordModalOpen = false;
 			await invalidate('app:profile');
 			toast.info('Updated! Please log in again', 7000);
 			await goto(resolve('/login'));
-		} catch {
-			passwordErrorMessage = 'Unable to change password. Please try again.';
+		} catch (err) {
+			passwordErrorMessage = accountError(err);
 		} finally {
 			passwordSubmitting = false;
 		}

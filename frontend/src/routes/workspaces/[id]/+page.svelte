@@ -7,14 +7,15 @@
 	import type { ApiResponse, Message } from '#lib/type.ts';
 	import type { PageProps } from './$types';
 
-	const POLL_INTERVAL_MS = 5000;
+	import { pb } from '#lib/pb.ts';
+	let generation = 0;
 
 	let { data }: PageProps = $props();
 
 	const chat = $derived('loadError' in data ? undefined : data);
 
 	let inviteOpen = $state(false);
-	const canInvite = $derived(chat?.workspace.role === 'owner' || chat?.workspace.role === 'admin');
+	const canInvite = $derived(chat?.workspace.permissions.includes('members.invite'));
 
 	let activeChannelId = $state<string | undefined>();
 	const activeChannel = $derived(
@@ -31,21 +32,24 @@
 		if (!token) return;
 
 		const workspaceId = chat.workspace.id;
+		const request = ++generation;
 
 		try {
 			const res = await fetch(`/api/v1/workspaces/${workspaceId}/channels/${channelId}/messages`, {
 				headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
 			});
 			// The user may have switched channels while the request was in flight.
-			if (activeChannel?.id !== channelId) return;
+			if (request !== generation || activeChannel?.id !== channelId) return;
 
 			if (!res.ok) {
+				if ([401, 403, 404].includes(res.status)) messages = [];
 				error = await apiErrorMessage(res);
 				return;
 			}
 
 			const { data: list }: ApiResponse<Message[]> = await res.json();
 			// Connected again: clear a stale error only after a successful load.
+			if (request !== generation) return;
 			error = undefined;
 			messages = list;
 		} catch {
@@ -62,18 +66,34 @@
 		requestMessages(activeChannel.id);
 	});
 
-	// Polls the active channel so both sides of a conversation stay current.
+	// Events signal a change. Only the scoped HTTP endpoint returns message bodies.
 	$effect(() => {
-		if (!activeChannel) return;
-		const channelId = activeChannel.id;
-		const timer = setInterval(() => {
-			// Skip background tabs; the next visible tick catches up.
-			if (document.hidden) return;
-			requestMessages(channelId);
-		}, POLL_INTERVAL_MS);
-		return () => clearInterval(timer);
+		const channelId = activeChannel?.id;
+		if (!channelId || !chat?.token) return;
+		let stopped = false;
+		const refresh = () => {
+			if (!stopped && !document.hidden) void requestMessages(channelId);
+		};
+		const sub = pb.realtime
+			.subscribe('chat/' + channelId, refresh)
+			.then((unsubscribe) => {
+				if (stopped) void unsubscribe();
+				else refresh();
+				return unsubscribe;
+			})
+			.catch(() => undefined);
+		const reconnect = pb.realtime.subscribe('PB_CONNECT', refresh).catch(() => undefined);
+		const timer = setInterval(refresh, 30000);
+		document.addEventListener('visibilitychange', refresh);
+		return () => {
+			stopped = true;
+			++generation;
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', refresh);
+			void sub.then((fn) => fn?.());
+			void reconnect.then((fn) => fn?.());
+		};
 	});
-
 	// Keeps the newest message in view without yanking a user who scrolled up.
 	$effect(() => {
 		const count = messages.length;
@@ -130,7 +150,9 @@
 			}
 
 			const { data: message }: ApiResponse<Message> = await res.json();
-			messages.push(message);
+			++generation;
+			if (!messages.some((item) => item.id === message.id)) messages.push(message);
+			void requestMessages(channelId);
 			form.reset();
 		} catch {
 			error = 'Unable to send the message. Please try again.';
@@ -168,7 +190,7 @@
 		{error}
 		onInvite={canInvite ? () => (inviteOpen = true) : undefined}
 		onSelect={handleSelectChannel}
-		onSend={handleSendMessage}
+		onSend={data.workspace.permissions.includes('messages.send') ? handleSendMessage : undefined}
 		{sending}
 	/>
 	{#if canInvite && data.token && inviteOpen}

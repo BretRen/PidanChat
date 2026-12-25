@@ -1,0 +1,120 @@
+package chat
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"net/mail"
+	"strings"
+	"time"
+)
+
+func digest(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func invite(a app, e *event, m actor) (result, error) {
+	var b struct{ Email string }
+	if err := body(e, &b); err != nil {
+		return result{}, err
+	}
+	email := strings.ToLower(strings.TrimSpace(b.Email))
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email || len(email) > 254 || strings.EqualFold(email, e.Auth.Email()) {
+		return result{}, fail(422, "Invalid invitation email")
+	}
+	var count int
+	t := time.Now().UTC()
+	if err = row(a, "SELECT count(*) FROM workspace_invitations WHERE created_by={:m} AND created_at>{:since}", params{"m": m.Member, "since": t.Add(-time.Minute).Format(time.RFC3339Nano)}, &count); err != nil {
+		return result{}, err
+	}
+	if count >= 10 {
+		return result{}, fail(429, "Too many invitations")
+	}
+	var secret [24]byte
+	rand.Read(secret[:])
+	token := base64.RawURLEncoding.EncodeToString(secret[:])
+	expires := t.Add(7 * 24 * time.Hour).Format(time.RFC3339Nano)
+	key := id()
+	err = exec(a, `INSERT INTO workspace_invitations(id,workspace_id,created_by,email,token_hash,expires_at,created_at)
+ VALUES({:i},{:w},{:m},{:email},{:hash},{:exp},{:t})`, params{"i": key, "w": m.ID, "m": m.Member, "email": email, "hash": digest(token), "exp": expires, "t": now()})
+	e.Response.Header().Set("Cache-Control", "no-store")
+	return result{code: 201, data: object{"id": key, "email": email, "role": "member", "expiresAt": expires, "token": token}}, err
+}
+
+func pending(a app, _ *event, m actor) (result, error) {
+	out := []struct {
+		ID      string `db:"id" json:"id"`
+		Email   string `db:"email" json:"email"`
+		Expires string `db:"expires_at" json:"expiresAt"`
+	}{}
+	err := a.DB().NewQuery("SELECT id,email,expires_at FROM workspace_invitations WHERE workspace_id={:w} AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>{:t} ORDER BY created_at DESC LIMIT 100").Bind(params{"w": m.ID, "t": now()}).All(&out)
+	return result{code: 200, data: out}, err
+}
+
+func revoke(a app, e *event, m actor) (result, error) {
+	var key string
+	err := row(a, "UPDATE workspace_invitations SET revoked_at={:t} WHERE workspace_id={:w} AND id={:i} AND accepted_at IS NULL RETURNING id", params{"t": now(), "w": m.ID, "i": e.Request.PathValue("invitation")}, &key)
+	return result{code: 204}, found(err)
+}
+
+func accept(e *event) error {
+	var ws string
+	invalid := fail(400, "Invalid or expired invitation")
+	err := e.App.RunInTransaction(func(tx app) error {
+		var inviter string
+		p := params{"t": now(), "hash": digest(e.Request.PathValue("token")), "email": strings.ToLower(e.Auth.Email()), "u": e.Auth.Id}
+		err := row(tx, `UPDATE workspace_invitations SET accepted_at={:t} WHERE token_hash={:hash} AND email={:email}
+   AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>{:t} RETURNING workspace_id,created_by`, p, &ws, &inviter)
+		if errors.Is(err, sql.ErrNoRows) {
+			return invalid
+		}
+		if err != nil {
+			return err
+		}
+		p["w"] = ws
+		p["inviter"] = inviter
+		var uid string
+		if err = row(tx, "SELECT user_id FROM workspace_members WHERE workspace_id={:w} AND id={:inviter} AND status=1", p, &uid); err != nil {
+			return invalid
+		}
+		sender, err := resolve(tx, ws, uid)
+		if err != nil || !sender.can("members.invite") {
+			return invalid
+		}
+		var memberID string
+		var status int
+		err = row(tx, "SELECT id,status FROM workspace_members WHERE workspace_id={:w} AND user_id={:u}", p, &memberID, &status)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			memberID = id()
+			p["m"] = memberID
+			err = exec(tx, "INSERT INTO workspace_members VALUES({:m},{:w},{:u},1,{:t})", p)
+		case err != nil:
+			return err
+		case status == 1:
+			return nil
+		case status == 3 || status == 4:
+			p["m"] = memberID
+			if err = exec(tx, "DELETE FROM workspace_member_roles WHERE workspace_id={:w} AND membership_id={:m}", p); err != nil {
+				return err
+			}
+			err = exec(tx, "UPDATE workspace_members SET status=1,joined_at={:t} WHERE workspace_id={:w} AND id={:m}", p)
+		default:
+			return invalid
+		}
+		if err != nil {
+			return err
+		}
+		return exec(tx, `INSERT INTO workspace_member_roles VALUES({:w},{:m},(SELECT id FROM workspace_roles WHERE workspace_id={:w} AND is_system=1 AND key='member'))`, p)
+	})
+	if err != nil {
+		return err
+	}
+	e.Response.Header().Set("X-Workspace-Id", ws)
+	return e.NoContent(204)
+}

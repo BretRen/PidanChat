@@ -1,52 +1,19 @@
 export const prerender = false;
 export const ssr = false;
-
-import { apiErrorMessage } from '#lib/errors.ts';
-import { browser } from '$app/env';
+import { pb } from '#lib/pb.ts';
 import type { ApiResponse, User, UserData } from '#lib/type.ts';
 import type { LayoutLoad } from './$types';
 
 export const load: LayoutLoad = async ({ fetch, depends }): Promise<UserData> => {
-	if (!browser) return {};
 	depends('app:profile');
-
-	const raw = localStorage.getItem('pdnode_auth_user');
-
-	if (!raw) {
-		console.log('not login yet');
-		return {};
-	}
-
-	let token: string | undefined;
-	try {
-		token = JSON.parse(raw)?.data?.token;
-	} catch {
-		localStorage.removeItem('pdnode_auth_user');
-		console.log('token parse failed');
-		return {};
-	}
-
+	const token = pb.authStore.token;
 	if (!token) return {};
-
-	try {
-		const res = await fetch('/api/v1/account/profile', {
-			headers: {
-				Accept: 'application/json',
-				Authorization: `Bearer ${token}`
-			}
-		});
-
-		if (!res.ok) {
-			if (res.status === 401) localStorage.removeItem('pdnode_auth_user');
-			console.warn(await apiErrorMessage(res));
-
-			return {};
-		}
-
-		const payload: ApiResponse<User> = await res.json();
-		return { user: payload.data, token };
-	} catch {
-		console.log('request current user failed');
+	const res = await fetch('/api/v1/account/profile', { headers: { Authorization: token } });
+	if (res.status === 401) {
+		pb.authStore.clear();
 		return {};
 	}
+	if (!res.ok) throw new Error('Could not load your profile');
+	const payload: ApiResponse<User> = await res.json();
+	return { user: payload.data, token };
 };

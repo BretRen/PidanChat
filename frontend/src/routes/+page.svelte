@@ -1,30 +1,22 @@
-<svelte:head>
-	<title>PidanChat</title>
-</svelte:head>
-<div class="flex h-full w-full flex-col items-center justify-start gap-15 px-4 py-10">
-	<section class="flex flex-col items-center justify-center">
-		<h1 class="text-center text-5xl font-bold">PidanChat</h1>
-		<p class="py-6 text-center text-gray-500">
-			A workspace chat app built with AdonisJS and SvelteKit, like Slack!
-		</p>
-	</section>
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { PageProps } from './$types';
+	let { data }: PageProps = $props();
+</script>
 
-	<section class="flex flex-col items-center justify-center">
-		<h2 class="text-3xl font-bold">Overview</h2>
-		<p class="py-6 text-center leading-loose text-gray-500">
-			A chatroom, if this thing being successful I'll change the name again.
-		</p>
-	</section>
-
-	<section class="flex flex-col items-center justify-center">
-		<h2 class="mb-6 text-3xl font-bold">Features</h2>
-		<div class="flex flex-col items-center gap-4 md:flex-row md:flex-wrap md:justify-center">
-			<article class="card w-full max-w-96 bg-base-200 shadow-md card-md">
-				<div class="card-body">
-					<h3 class="card-title">Not Yet</h3>
-					<p class="text-gray-600">I isn't ready for that</p>
-				</div>
-			</article>
+<svelte:head><title>PidanChat · Team chat</title></svelte:head>
+<section class="hero flex-1 bg-base-200 px-6 py-20">
+	<div class="hero-content flex-col text-center">
+		<div class="badge gap-2 badge-outline">
+			<span class="status status-success"></span>Self-hosted team chat
 		</div>
-	</section>
-</div>
+		<h1 class="text-5xl font-black tracking-tight sm:text-7xl">PidanChat</h1>
+		<p class="max-w-md leading-relaxed text-base-content/75">
+			Bring your team together in shared channels. Invite people by email and choose what each role
+			can do.
+		</p>
+		<a class="btn mt-3 btn-primary" href={data.user ? resolve('/dashboard') : resolve('/register')}>
+			{data.user ? 'Open workspaces' : 'Create an account'}
+		</a>
+	</div>
+</section>

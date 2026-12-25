@@ -25,7 +25,7 @@ This section is maintained by the project. Keep the Flow-managed blocks above in
 - Read the relevant guide below and inspect the current files and working tree. Preserve unrelated edits. For analysis requests, report findings and options before implementation.
 - Work on the requested slice only. A planned item in the roadmap does not authorize implementation. Propose major architecture changes, new dependencies, destructive migrations and rewrites of completed modules before proceeding. Describe compatibility, data impact and rollback.
 - Treat the checkout as evidence of current behavior. If a target design conflicts with it, explain the difference and propose a transition. Check installed versions, local types, harness docs and official references before using framework APIs. Never infer package availability from the roadmap.
-- Keep development docs in English. Use pnpm in the correct project. The AdonisJS API lives at the root and the SvelteKit app lives in `frontend/`.
+- Keep development docs in English. Use pnpm in the correct project. The Go and PocketBase API lives at the root and the SvelteKit app lives in `frontend/`.
 
 ## Reading guide
 
@@ -40,7 +40,7 @@ This section is maintained by the project. Keep the Flow-managed blocks above in
 
 ## Rules for changes
 
-- Keep one modular application. Use existing AdonisJS conventions for controllers, validators, models, transformers and tests. Extract a service only when the workflow warrants one under Flow. Keep generated registries and schema classes generator-owned.
+- Keep one modular application. Use Go handlers in internal/chat, embedded migrations and PocketBase auth. Run gofmt and keep the SvelteKit client in frontend.
 - Authenticate on the server. Resolve the acting membership from the authenticated user and requested workspace. Scope reads and writes to that workspace, including nested IDs. Check the action and target separately. Never trust identity, ownership or grants supplied by the client.
 - Preserve ownership and tenant isolation in transactions and database constraints. Keep private channel content out of workspace broadcasts. Publish only after commit. Require revocation handling before shipping live subscriptions.
 - Preserve the public HTTP contract unless a change is agreed. Update callers, tests and generated types together. Keep credentials and raw tokens out of documentation, logs and fixtures.

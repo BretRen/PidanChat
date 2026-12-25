@@ -1,9 +1,0 @@
-[Unit]
-Description=Reset the PidanChat demo at the top of each hour
-
-[Timer]
-OnCalendar=hourly
-AccuracySec=1s
-
-[Install]
-WantedBy=timers.target

@@ -1,5 +1,0 @@
-services:
-  api:
-    image: pidanchat-api:${GIT_COMMIT:?Missing Git revision}
-  web:
-    image: pidanchat-web:${GIT_COMMIT:?Missing Git revision}

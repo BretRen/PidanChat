@@ -34,6 +34,8 @@ export interface Workspace {
 	slug: string;
 	ownerId: string;
 	role: WorkspaceRole;
+	permissions: string[];
+	membershipId: string;
 	createdAt: string;
 }
 
@@ -51,6 +53,7 @@ export type ChatChannel = Pick<Channel, 'id' | 'name'> & Partial<Pick<Channel, '
 export interface Message {
 	id: string;
 	channelId: string;
+	sequence: number;
 	content: string;
 	createdAt: string;
 	sender: Person;

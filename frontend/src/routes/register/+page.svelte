@@ -1,8 +1,7 @@
 <script lang="ts">
 	import NewPasswordField from '#lib/components/NewPasswordField.svelte';
-	import type { ApiResponse, AuthData } from '#lib/type.ts';
 	import type { PageProps } from './$types';
-	import { apiErrorMessage } from '#lib/errors.ts';
+	import { users, accountError } from '#lib/pb.ts';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 
@@ -45,32 +44,20 @@
 		isLoading = true;
 
 		try {
-			const res = await fetch('/api/v1/auth/signup', {
-				method: 'POST',
-				headers: {
-					Accept: 'application/json',
-					'Content-Type': 'application/json'
-				},
-				body: JSON.stringify({
-					nickname: name,
-					email,
-					password,
-					passwordConfirmation: confirmPassword
-				})
+			await users.create({
+				name: name.trim(),
+				email: email.trim(),
+				password,
+				passwordConfirm: confirmPassword
 			});
-
-			if (!res.ok) {
-				errorMessage = await apiErrorMessage(res);
-				return;
-			}
-			const data: ApiResponse<AuthData> = await res.json();
-			localStorage.setItem('pdnode_auth_user', JSON.stringify(data));
+			await users.authWithPassword(email.trim(), password);
+			await users.requestVerification(email.trim()).catch(() => false);
 			isSuccess = true;
 			errorMessage = '';
 
 			await goto(resolve('/dashboard'), { replaceState: true, invalidateAll: true });
-		} catch {
-			errorMessage = 'Unable to complete the request. Please try again.';
+		} catch (err) {
+			errorMessage = accountError(err);
 		} finally {
 			isLoading = false;
 		}

@@ -1,32 +1,15 @@
-# Dependencies and AdonisJS build
-node_modules
-build
-tmp/*
-!tmp/.gitkeep
-
-# Secrets
-.env
-.env.local
-.env.production.local
-.env.development.local
-
-# Frontend assets compiled code
-public/assets
-
-# Build tools specific
-npm-debug.log
-yarn-error.log
-
-# Editors specific
-.fleet
-.idea
-.vscode
-
-# Platform specific
+node_modules/
+build/
+dist/
+pb_data/
+pb_migrations/
+pidanchat
+pidanchat.exe
+.env*
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+.idea/
 .DS_Store
-.flow/docs/
-.flow/lenses/
-.agents/skills/flow-*
-.opencode/commands/flow-*
-.opencode/agents/flow-*
-.codex/agents/flow-*
+tmp/
