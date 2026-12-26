@@ -32,9 +32,14 @@
 	let loadOlder = $state<() => Promise<void>>();
 	let refreshMessages: (() => void) | undefined;
 
+	// Editing channel metadata must not reset the loaded history or subscription.
+	const currentChannelId = $derived(activeChannel?.id);
+	const workspaceId = $derived(chat?.workspace.id);
+	const authToken = $derived(chat?.token);
+
 	$effect(() => {
-		const channelId = activeChannel?.id;
-		const token = chat?.token;
+		const channelId = currentChannelId;
+		const token = authToken;
 		messages = [];
 		error = undefined;
 		historyError = '';
@@ -42,9 +47,9 @@
 		hasMore = false;
 		ready = false;
 		sending = false;
-		if (!channelId || !chat || !token) return;
+		if (!channelId || !workspaceId || !token) return;
 
-		const url = `/api/v1/workspaces/${chat.workspace.id}/channels/${channelId}/messages`;
+		const url = `/api/v1/workspaces/${workspaceId}/channels/${channelId}/messages`;
 		const controller = new AbortController();
 		const { signal } = controller;
 		let refreshing = false;

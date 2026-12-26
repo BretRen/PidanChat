@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -105,4 +106,75 @@ func post(a app, e *event, m actor) (result, error) {
 	msg := message{ID: r.Id, Channel: c, Text: text, Created: r.GetString("created_at"), User: e.Auth.Id, Name: e.Auth.GetString("name")}
 	msg.present()
 	return result{code: 201, data: msg}, nil
+}
+
+func updateChannel(a app, e *event, m actor) (result, error) {
+	var b struct {
+		Name        *string `json:"name"`
+		Description *string `json:"description"`
+	}
+
+	c := e.Request.PathValue("channel")
+
+	record, err := a.FindFirstRecordByFilter(
+		"channels",
+		"id={:c} && workspace_id={:w} && is_private=false",
+		params{
+			"c": c,
+			"w": m.ID,
+		},
+	)
+	if err != nil {
+		return result{}, found(err)
+	}
+
+	if err := body(e, &b); err != nil {
+		return result{}, err
+	}
+
+	if b.Name == nil && b.Description == nil {
+		return result{}, fail(422, "No fields to update")
+	}
+
+	if b.Name != nil {
+		name := strings.TrimSpace(*b.Name)
+
+		if !valid(name, 1, 80) {
+			return result{}, fail(422, "Invalid channel name")
+		}
+
+		record.Set("name", name)
+	}
+
+	if b.Description != nil {
+		description := strings.TrimSpace(*b.Description)
+
+		if !valid(description, 0, 2000) {
+			return result{}, fail(422, "Invalid description")
+		}
+
+		record.Set("description", description)
+	}
+
+	if err := a.Save(record); err != nil {
+		if uniqueConflict(err) {
+			return result{}, fail(409, "Channel already exists")
+		}
+
+		return result{}, fmt.Errorf("update channel %s: %w", c, err)
+	}
+
+	description := record.GetString("description")
+
+	return result{
+		code: 200,
+		data: channel{
+			ID:          record.Id,
+			Name:        record.GetString("name"),
+			Workspace:   m.ID,
+			Description: &description,
+			Created:     record.GetString("created_at"),
+			Private:     record.GetBool("is_private"),
+		},
+	}, nil
 }

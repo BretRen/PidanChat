@@ -7,10 +7,12 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"net/http"
 	"net/mail"
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
@@ -86,11 +88,22 @@ func accept(e *event) error {
 		p["w"] = ws
 		p["inviter"] = inviter
 		var uid string
-		if err = row(tx, "SELECT user_id FROM workspace_members WHERE workspace_id={:w} AND id={:inviter} AND status=1", p, &uid); err != nil {
+		err = row(tx, "SELECT user_id FROM workspace_members WHERE workspace_id={:w} AND id={:inviter} AND status=1", p, &uid)
+		if errors.Is(err, sql.ErrNoRows) {
 			return invalid
 		}
+		if err != nil {
+			return err
+		}
 		sender, err := resolve(tx, ws, uid)
-		if err != nil || !sender.can("members.invite") {
+		if err != nil {
+			var apiErr *router.ApiError
+			if errors.As(err, &apiErr) && apiErr.Status == http.StatusNotFound {
+				return invalid
+			}
+			return err
+		}
+		if !sender.can("members.invite") {
 			return invalid
 		}
 		var memberID string
