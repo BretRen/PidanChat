@@ -10,7 +10,9 @@
 	import Avatar from './Avatar.svelte';
 
 	import type { ChatChannel, Message, User, Workspace } from '#lib/type.ts';
-	import { ChevronDown } from '@lucide/svelte';
+	import { ChevronDown, Settings } from '@lucide/svelte';
+	import ChannelSettings from './ChannelSettings.svelte';
+	import { pb } from '#lib/pb.ts';
 
 	interface Props {
 		workspace: Workspace;
@@ -80,6 +82,8 @@
 	});
 
 	let settings = $state<ReturnType<typeof WorkspaceSettings>>();
+
+	let openChannelSetting = $state(false);
 </script>
 
 <div
@@ -90,13 +94,13 @@
 			<a
 				href={resolve('/dashboard')}
 				aria-label="Back to dashboard"
-				class="btn btn-square btn-ghost btn-sm shrink-0"
+				class="btn btn-square shrink-0 btn-ghost btn-sm"
 			>
 				<ArrowLeft size={17} />
 			</a>
 
 			<button
-				class="btn btn-ghost min-w-0 flex-1 justify-between"
+				class="btn min-w-0 flex-1 justify-between btn-ghost"
 				popovertarget="workspace-menu"
 				style="anchor-name: --workspace-menu"
 			>
@@ -111,8 +115,8 @@
 				popover="auto"
 				id="workspace-menu"
 				style="position-anchor: --workspace-menu"
-				class="dropdown dropdown-bottom dropdown-start menu
-		       rounded-box bg-base-200 w-56 p-2 shadow-lg"
+				class="menu dropdown dropdown-start dropdown-bottom
+				w-56 rounded-box bg-base-200 p-2 shadow-lg"
 			>
 				<li class="menu-title">Workspace</li>
 
@@ -178,9 +182,21 @@
 					<p class="truncate text-sm text-base-content/65">{activeChannel.description}</p>
 				{/if}
 			</div>
+
 			{#if onInvite}
-				<button type="button" class="btn border-base-300 btn-outline btn-sm" onclick={onInvite}>
+				<button type="button" class="btn btn-sm" onclick={onInvite}>
 					<UserPlus size={16} /> Invite
+				</button>
+			{/if}
+			{#if workspace.permissions.includes('channels.manage')}
+				<button
+					type="button"
+					class="btn btn-sm"
+					aria-label="Channel settings"
+					title="Channel settings"
+					onclick={() => (openChannelSetting = true)}
+				>
+					<Settings size={16} />
 				</button>
 			{/if}
 		</header>
@@ -286,3 +302,12 @@
 </div>
 
 <WorkspaceSettings bind:this={settings} {workspace} />
+{#if activeChannel && openChannelSetting}
+	<ChannelSettings
+		channel={activeChannel}
+		workspaceId={workspace.id}
+		token={pb.authStore.token}
+		open={openChannelSetting}
+		onClose={() => (openChannelSetting = false)}
+	/>
+{/if}

@@ -97,6 +97,7 @@ func Register(r *router.Router[*event]) {
 	w.DELETE("/invitations/{invitation}", scope("members.invite", revoke))
 	w.GET("/channels", scope("", channels))
 	w.POST("/channels", scope("channels.manage", newChannel))
+	w.PATCH("/channels/{channel}", scope("channels.manage", updateChannel))
 	w.GET("/channels/{channel}/messages", scope("", history)).BindFunc(verified)
 	w.POST("/channels/{channel}/messages", scope("messages.send", post))
 }

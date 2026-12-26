@@ -8,6 +8,7 @@
 		destructive?: boolean;
 		cancelText?: string;
 		submitting?: boolean;
+		submitDisabled?: boolean;
 		errorMessage?: string;
 		closeOnBackdrop?: boolean;
 		onSubmit?: (event: SubmitEvent) => void | Promise<void>;
@@ -22,6 +23,7 @@
 		destructive = false,
 		cancelText = 'Cancel',
 		submitting = false,
+		submitDisabled = false,
 		errorMessage = '',
 		closeOnBackdrop = true,
 		onSubmit,
@@ -104,6 +106,7 @@
 			class="flex flex-col gap-4"
 			onsubmit={async (e) => {
 				e.preventDefault();
+				if (submitting || submitDisabled) return;
 				await onSubmit?.(e);
 			}}
 		>
@@ -123,7 +126,7 @@
 					class="btn"
 					class:btn-error={destructive}
 					class:btn-primary={!destructive}
-					disabled={submitting}
+					disabled={submitting || submitDisabled}
 				>
 					{#if submitting}
 						<span class="loading loading-sm"></span>
