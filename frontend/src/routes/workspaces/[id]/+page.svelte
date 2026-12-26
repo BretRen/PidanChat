@@ -8,7 +8,6 @@
 	import type { PageProps } from './$types';
 
 	import { pb } from '#lib/pb.ts';
-	let generation = 0;
 
 	let { data }: PageProps = $props();
 
@@ -24,56 +23,122 @@
 
 	let messages = $state<Message[]>([]);
 	let error = $state<string | undefined>();
-	let jumpToBottom = $state(false);
+	const pageSize = 50;
+	let loadingOlder = $state(false);
+	let hasMore = $state(false);
+	let ready = $state(false);
+	let historyError = $state('');
+	let sending = $state(false);
+	let loadOlder = $state<() => Promise<void>>();
+	let refreshMessages: (() => void) | undefined;
 
-	async function requestMessages(channelId: string) {
-		if (!chat) return;
-		const token = chat.token;
-		if (!token) return;
-
-		const workspaceId = chat.workspace.id;
-		const request = ++generation;
-
-		try {
-			const res = await fetch(`/api/v1/workspaces/${workspaceId}/channels/${channelId}/messages`, {
-				headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
-			});
-			// The user may have switched channels while the request was in flight.
-			if (request !== generation || activeChannel?.id !== channelId) return;
-
-			if (!res.ok) {
-				if ([401, 403, 404].includes(res.status)) messages = [];
-				error = await apiErrorMessage(res);
-				return;
-			}
-
-			const { data: list }: ApiResponse<Message[]> = await res.json();
-			// Connected again: clear a stale error only after a successful load.
-			if (request !== generation) return;
-			error = undefined;
-			messages = list;
-		} catch {
-			error = 'Unable to load messages. Please try again.';
-		}
-	}
-
-	// Loads on entry and again whenever the selected channel changes.
-	$effect(() => {
-		if (!activeChannel) return;
-		messages = [];
-		error = undefined;
-		jumpToBottom = true;
-		requestMessages(activeChannel.id);
-	});
-
-	// Refresh sender information after a scoped record event.
 	$effect(() => {
 		const channelId = activeChannel?.id;
-		if (!channelId || !chat?.token) return;
-		let stopped = false;
-		const refresh = () => {
-			if (!stopped && !document.hidden) void requestMessages(channelId);
+		const token = chat?.token;
+		messages = [];
+		error = undefined;
+		historyError = '';
+		loadingOlder = false;
+		hasMore = false;
+		ready = false;
+		sending = false;
+		if (!channelId || !chat || !token) return;
+
+		const url = `/api/v1/workspaces/${chat.workspace.id}/channels/${channelId}/messages`;
+		const controller = new AbortController();
+		const { signal } = controller;
+		let refreshing = false;
+		let queued = false;
+		let revision = 0;
+
+		async function fetchPage(before?: string) {
+			const res = await fetch(before ? url + '?before=' + encodeURIComponent(before) : url, {
+				headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+				signal
+			});
+			if (!res.ok) {
+				if (!signal.aborted && [401, 403, 404].includes(res.status)) {
+					revision++;
+					messages = [];
+					ready = false;
+					hasMore = false;
+					historyError = '';
+				}
+				throw new Error(await apiErrorMessage(res));
+			}
+			const { data }: ApiResponse<Message[]> = await res.json();
+			return data;
+		}
+
+		loadOlder = async () => {
+			const before = messages[0]?.id;
+			if (signal.aborted || !before || !hasMore || loadingOlder) return;
+			const start = revision;
+			loadingOlder = true;
+			historyError = '';
+			try {
+				const older = await fetchPage(before);
+				if (signal.aborted || start !== revision || messages[0]?.id !== before) return;
+				messages = [...older, ...messages];
+				hasMore = older.length === pageSize;
+			} catch (err) {
+				if (signal.aborted) return;
+				const reason = err instanceof Error ? err.message : 'Unable to load older messages.';
+				if (ready) historyError = reason;
+				else error = reason;
+			} finally {
+				if (!signal.aborted) loadingOlder = false;
+			}
 		};
+
+		// Coalesce bursts of SSE events without dropping a refresh during a request.
+		async function syncLatest() {
+			if (signal.aborted) return;
+			if (refreshing) {
+				queued = true;
+				return;
+			}
+			refreshing = true;
+			const start = revision;
+			try {
+				let page = await fetchPage();
+				if (signal.aborted || start !== revision) return;
+				const newest = messages.at(-1)?.id;
+				const pages = [page];
+				while (newest && page.length === pageSize && !page.some((item) => item.id === newest)) {
+					page = await fetchPage(page[0].id);
+					if (signal.aborted || start !== revision) return;
+					pages.push(page);
+				}
+				const incoming = pages.reverse().flat();
+				const overlap = incoming.length
+					? messages.findIndex((item) => item.id === incoming[0].id)
+					: -1;
+				if (overlap < 0 || page.length < pageSize) {
+					messages = incoming;
+					hasMore = page.length === pageSize;
+				} else {
+					messages = [...messages.slice(0, overlap), ...incoming];
+				}
+				ready = true;
+				error = undefined;
+			} catch (err) {
+				if (signal.aborted) return;
+				error = err instanceof Error ? err.message : 'Unable to load messages. Please try again.';
+			} finally {
+				refreshing = false;
+				if (queued) {
+					queued = false;
+					void syncLatest();
+				}
+			}
+		}
+
+		const refresh = () => {
+			if (!document.hidden) void syncLatest();
+		};
+		refreshMessages = syncLatest;
+		void syncLatest();
 		const sub = pb
 			.collection('messages')
 			.subscribe('*', refresh, {
@@ -81,7 +146,7 @@
 				fields: 'id'
 			})
 			.then((unsubscribe) => {
-				if (stopped) void unsubscribe();
+				if (signal.aborted) void unsubscribe();
 				else refresh();
 				return unsubscribe;
 			})
@@ -90,36 +155,18 @@
 		const timer = setInterval(refresh, 30000);
 		document.addEventListener('visibilitychange', refresh);
 		return () => {
-			stopped = true;
-			++generation;
+			controller.abort();
+			refreshMessages = undefined;
+			loadOlder = undefined;
 			clearInterval(timer);
 			document.removeEventListener('visibilitychange', refresh);
 			void sub.then((fn) => fn?.());
 			void reconnect.then((fn) => fn?.());
 		};
 	});
-	// Keeps the newest message in view without yanking a user who scrolled up.
-	$effect(() => {
-		const count = messages.length;
-		const log = document.querySelector('[aria-label="Messages"]');
-		if (!log) return;
-
-		if (jumpToBottom && count > 0) {
-			jumpToBottom = false;
-			log.scrollTop = log.scrollHeight;
-			return;
-		}
-
-		const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-		if (!nearBottom) return;
-		log.scrollTop = log.scrollHeight;
-	});
-
 	function handleSelectChannel(id: string) {
 		activeChannelId = id;
 	}
-
-	let sending = $state(false);
 
 	async function handleSendMessage(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		const form = event.currentTarget;
@@ -130,6 +177,8 @@
 		if (!token) return;
 
 		const channelId = activeChannel.id;
+		const refresh = refreshMessages;
+		if (!refresh) return;
 		sending = true;
 		error = undefined;
 
@@ -146,22 +195,15 @@
 					body: JSON.stringify({ content })
 				}
 			);
-			if (activeChannel?.id !== channelId) return;
-
-			if (!res.ok) {
-				error = await apiErrorMessage(res);
-				return;
-			}
-
-			const { data: message }: ApiResponse<Message> = await res.json();
-			++generation;
-			if (!messages.some((item) => item.id === message.id)) messages.push(message);
-			void requestMessages(channelId);
+			if (!res.ok) throw new Error(await apiErrorMessage(res));
+			if (refresh !== refreshMessages) return;
 			form.reset();
-		} catch {
-			error = 'Unable to send the message. Please try again.';
+			refresh();
+		} catch (err) {
+			if (refresh !== refreshMessages) return;
+			error = err instanceof Error ? err.message : 'Unable to send the message. Please try again.';
 		} finally {
-			sending = false;
+			if (refresh === refreshMessages) sending = false;
 		}
 	}
 </script>
@@ -196,6 +238,11 @@
 		onSelect={handleSelectChannel}
 		onSend={data.workspace.permissions.includes('messages.send') ? handleSendMessage : undefined}
 		{sending}
+		{loadOlder}
+		{loadingOlder}
+		{hasMore}
+		{historyError}
+		{ready}
 	/>
 	{#if canInvite && data.token && inviteOpen}
 		{#key data.workspace.id}

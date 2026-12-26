@@ -30,7 +30,7 @@ export interface Workspace {
 	slug: string;
 	ownerId: string;
 	role: WorkspaceRole;
-	permissions: string[];
+	permissions: permissions;
 	membershipId: string;
 	createdAt: string;
 }
@@ -72,3 +72,12 @@ export interface ToastItem {
 	variant: ToastVariant;
 	duration: number;
 }
+
+export type permissions = [
+	'workspace.update',
+	'members.invite',
+	'members.remove',
+	'channels.manage',
+	'messages.send',
+	'messages.manage'
+];

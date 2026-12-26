@@ -152,7 +152,7 @@ func create(e *event) error {
 		return err
 	}
 	b.Name = strings.TrimSpace(b.Name)
-	if !valid(b.Name, 3, 50) || !valid(b.Slug, 3, 48) || !slugPattern.MatchString(b.Slug) {
+	if !valid(b.Name, 3, 48) || !valid(b.Slug, 3, 48) || !slugPattern.MatchString(b.Slug) {
 		return fail(422, "Invalid name or slug")
 	}
 	var ws string

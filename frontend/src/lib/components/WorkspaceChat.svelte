@@ -1,13 +1,16 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Hash from '@lucide/svelte/icons/hash';
 	import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
-	import WorkspaceSettings from './WorkspaceSettings.svelte';
+	import WorkspaceSettings from '#lib/components/WorkspaceSettings.svelte';
+
 	import Avatar from './Avatar.svelte';
 
 	import type { ChatChannel, Message, User, Workspace } from '#lib/type.ts';
+	import { ChevronDown } from '@lucide/svelte';
 
 	interface Props {
 		workspace: Workspace;
@@ -20,6 +23,11 @@
 		onSend?: (event: SubmitEvent & { currentTarget: HTMLFormElement }) => void;
 		sending?: boolean;
 		error?: string;
+		loadOlder?: () => Promise<void>;
+		historyError: string;
+		ready: boolean;
+		loadingOlder: boolean;
+		hasMore: boolean;
 	}
 
 	let {
@@ -32,7 +40,12 @@
 		onInvite,
 		onSend,
 		sending = false,
-		error
+		error,
+		loadOlder,
+		historyError,
+		ready,
+		loadingOlder,
+		hasMore
 	}: Props = $props();
 
 	let canSend = $derived(!!activeChannel && !!onSend && !sending);
@@ -46,6 +59,27 @@
 					? 'Sending...'
 					: `Message #${activeChannel.name}`
 	);
+	let log: HTMLDivElement;
+
+	$effect.pre(() => {
+		const first = messages[0]?.id;
+		if (!first || !log) return;
+		const anchor = log.querySelector('article');
+		const top = anchor?.getBoundingClientRect().top;
+		const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+		void tick().then(() => {
+			if (!log || first !== messages[0]?.id) return;
+			if (!anchor || !anchor.isConnected) {
+				log.scrollTop = log.scrollHeight;
+			} else if (anchor !== log.querySelector('article') && top !== undefined) {
+				log.scrollTop += anchor.getBoundingClientRect().top - top;
+			} else if (follow) {
+				log.scrollTop = log.scrollHeight;
+			}
+		});
+	});
+
+	let settings = $state<ReturnType<typeof WorkspaceSettings>>();
 </script>
 
 <div
@@ -56,11 +90,45 @@
 			<a
 				href={resolve('/dashboard')}
 				aria-label="Back to dashboard"
-				class="btn btn-square bg-base-100 btn-ghost text-base-content shadow-none btn-sm hover:bg-base-300"
+				class="btn btn-square btn-ghost btn-sm shrink-0"
 			>
 				<ArrowLeft size={17} />
 			</a>
-			<h1 class="truncate font-semibold" title={workspace.name}>{workspace.name}</h1>
+
+			<button
+				class="btn btn-ghost min-w-0 flex-1 justify-between"
+				popovertarget="workspace-menu"
+				style="anchor-name: --workspace-menu"
+			>
+				<span class="min-w-0 truncate font-semibold" title={workspace.name}>
+					{workspace.name}
+				</span>
+
+				<ChevronDown size={16} class="shrink-0" />
+			</button>
+
+			<ul
+				popover="auto"
+				id="workspace-menu"
+				style="position-anchor: --workspace-menu"
+				class="dropdown dropdown-bottom dropdown-start menu
+		       rounded-box bg-base-200 w-56 p-2 shadow-lg"
+			>
+				<li class="menu-title">Workspace</li>
+
+				<li><button onclick={() => settings?.open()}>Workspace settings</button></li>
+				{#if workspace.permissions.includes('channels.manage')}
+					<li><button onclick={() => settings?.open('Channels')}>Create channel</button></li>
+				{/if}
+				{#if workspace.permissions.includes('members.invite')}
+					<li><button onclick={onInvite}>Invite members</button></li>
+				{/if}
+				<div class="divider my-1"></div>
+
+				<li>
+					<button class="text-error" disabled>Leave workspace</button>
+				</li>
+			</ul>
 		</div>
 
 		<h2
@@ -110,7 +178,6 @@
 					<p class="truncate text-sm text-base-content/65">{activeChannel.description}</p>
 				{/if}
 			</div>
-			<WorkspaceSettings {workspace} />
 			{#if onInvite}
 				<button type="button" class="btn border-base-300 btn-outline btn-sm" onclick={onInvite}>
 					<UserPlus size={16} /> Invite
@@ -121,10 +188,41 @@
 		<div
 			role="log"
 			aria-label="Messages"
-			class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 md:px-6"
+			class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-5 md:px-6"
+			bind:this={log}
+			style="overflow-anchor: none"
+			onscroll={() => {
+				if (log.scrollTop <= 200 && hasMore && !loadingOlder && !historyError) void loadOlder?.();
+			}}
 		>
+			{#if hasMore}
+				<div class="flex h-10 shrink-0 items-center justify-center">
+					{#if historyError}<span class="truncate text-xs text-error" role="alert">
+							{historyError}
+						</span>{/if}
+					<button
+						type="button"
+						class="btn btn-ghost btn-sm"
+						disabled={loadingOlder}
+						onclick={() => loadOlder?.()}
+					>
+						{#if loadingOlder}<span class="loading loading-sm"></span>Loading…
+						{:else if historyError}Retry
+						{:else}Load older messages{/if}
+					</button>
+				</div>
+			{:else if activeChannel && ready}
+				<div class="mt-auto flex shrink-0 flex-col gap-2 pb-3">
+					<h3 class="text-2xl font-bold tracking-tight wrap-anywhere">
+						Welcome to #{activeChannel.name}
+					</h3>
+					<p class="text-sm text-base-content/65">Start the conversation with your team.</p>
+				</div>
+			{/if}
 			{#each messages as message (message.id)}
-				<article class="-mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-base-300/40">
+				<article
+					class="-mx-2 flex shrink-0 items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-base-300/40"
+				>
 					<Avatar
 						id={message.sender.id}
 						name={message.sender.nickname}
@@ -148,15 +246,6 @@
 						<p class="mt-1 leading-relaxed wrap-anywhere whitespace-pre-wrap">{message.content}</p>
 					</div>
 				</article>
-			{:else}
-				{#if activeChannel && !error}
-					<div class="flex min-h-full flex-col justify-end gap-2 pb-3">
-						<h3 class="text-2xl font-bold tracking-tight wrap-anywhere">
-							Welcome to #{activeChannel.name}
-						</h3>
-						<p class="text-sm text-base-content/65">Start the conversation with your team.</p>
-					</div>
-				{/if}
 			{/each}
 		</div>
 
@@ -195,3 +284,5 @@
 		</div>
 	</section>
 </div>
+
+<WorkspaceSettings bind:this={settings} {workspace} />

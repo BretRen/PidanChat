@@ -4,7 +4,7 @@
 	import { pb, accountError } from '#lib/pb.ts';
 	import type { Workspace, ApiResponse } from '#lib/type.ts';
 	import Avatar from './Avatar.svelte';
-	import { Settings, X } from '@lucide/svelte';
+	import { X } from '@lucide/svelte';
 
 	let { workspace }: { workspace: Workspace } = $props();
 	type Role = { id: string; name: string; isSystem: boolean; permissions: string[] };
@@ -29,18 +29,31 @@
 	let editing = $state('');
 	let channel = $state('');
 	let owner = $derived(workspace.role === 'owner');
-	let tab = $state('Members');
-	let tabs = $derived(
-		[
+	type Tab = 'Members' | 'Roles' | 'Invitations' | 'Channels';
+	type TabItem = {
+		name: Tab;
+		visible: boolean;
+	};
+
+	let tab = $state<Tab>('Members');
+
+	// first time know $derived.by
+	let tabs = $derived.by((): TabItem[] => {
+		const items: TabItem[] = [
 			{ name: 'Members', visible: true },
 			{ name: 'Roles', visible: owner },
 			{
 				name: 'Invitations',
 				visible: workspace.permissions.includes('members.invite')
 			},
-			{ name: 'Channels', visible: workspace.permissions.includes('channels.manage') }
-		].filter((item) => item.visible)
-	);
+			{
+				name: 'Channels',
+				visible: workspace.permissions.includes('channels.manage')
+			}
+		];
+
+		return items.filter((item) => item.visible);
+	});
 	const dialogId = $props.id();
 	let loaded = $state(false);
 	let more = $state(false);
@@ -78,17 +91,40 @@
 		selected = role ? [...role.permissions] : [];
 		editing = role?.id ?? '';
 	}
-	function open() {
+	export function open(target: Tab = 'Members') {
+		setTab(target);
+
+		if (dialog.open) return;
+
 		dialog.showModal();
 		loaded = false;
 		void perform(load, false);
 	}
+
+	export function close() {
+		dialog.close();
+	}
+
+	export function setTab(target: Tab) {
+		if (!tabs.some((item) => item.name === target)) return;
+
+		tab = target;
+	}
 	onMount(() => () => dialog?.close());
+
+	async function loadMoreMembers() {
+		await perform(async () => {
+			// I don't really understand why prettier delete my `<Member[]>` again and again :((((((((
+			const next = await api<Member[]>(
+				'/members?after=' + encodeURIComponent(members[members.length - 1].id)
+			);
+
+			members.push(...next);
+			more = next.length === 100;
+		}, false);
+	}
 </script>
 
-<button class="btn btn-square btn-ghost btn-sm" aria-label="Workspace settings" onclick={open}>
-	<Settings size={18} />
-</button>
 <dialog bind:this={dialog} class="modal" aria-labelledby={dialogId}>
 	<div
 		class="modal-box flex h-[80dvh] max-h-125 w-[calc(100%-1.5rem)] max-w-2xl flex-col overflow-hidden rounded-2xl border border-base-300 p-0 shadow-2xl"
@@ -196,19 +232,7 @@
 									</div>
 								</div>{/each}
 						</div>
-						{#if more}<button
-								class="btn"
-								onclick={() =>
-									perform(async () => {
-										const next = await api<Member[]>(
-											'/members?after=' + encodeURIComponent(members[members.length - 1].id)
-										);
-										members.push(...next);
-										more = next.length === 100;
-									}, false)}
-							>
-								Load more
-							</button>{/if}
+						{#if more}<button class="btn" onclick={loadMoreMembers}> Load more </button>{/if}
 					{:else if tab === 'Roles'}
 						<div class="divide-y divide-base-200">
 							{#each roles as role (role.id)}

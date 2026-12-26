@@ -158,7 +158,7 @@
 			oninput={handleNameInput}
 			bind:value={workspaceName}
 			minlength="3"
-			maxlength="50"
+			maxlength="48"
 			required
 		/>
 	</fieldset>

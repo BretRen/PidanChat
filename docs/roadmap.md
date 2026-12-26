@@ -14,8 +14,12 @@ The feat/go-pocketbase worktree is isolated from main. This is a candidate for e
 | G7 | [Fresh database](database.md) with native PocketBase collections. |
 | G8 | [Release workflow](deployment.md), local binaries and optional Docker packaging. Remote CI and non-Linux runtimes still require verification. |
 
+## History pagination
+
+The chat view loads older pages on scroll and fills gaps after reconnect. A headless browser check with simulated responses verified scroll anchoring, a 112-message gap, retry, ordered history and channel switching.
+
 ## PocketBase collections
 
 Native record IDs, date fields, relation cascades and message subscriptions are the v0 baseline. Breaking schema changes may require a new data directory.
 
-Next decisions include transfer of ownership, private channel membership, offline history beyond the latest window, message editing, unread state, moderation, delivery scale and backup policy.
+Next decisions include transfer of ownership, private channel membership, message editing, unread state, moderation, delivery scale and backup policy.
