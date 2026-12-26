@@ -1,52 +1,19 @@
+import { ClientResponseError } from 'pocketbase';
+import { pb, users } from '#lib/pb.ts';
+import type { User, UserData } from '#lib/type.ts';
+import type { LayoutLoad } from './$types';
 export const prerender = false;
 export const ssr = false;
 
-import { apiErrorMessage } from '#lib/errors.ts';
-import { browser } from '$app/env';
-import type { ApiResponse, User, UserData } from '#lib/type.ts';
-import type { LayoutLoad } from './$types';
-
-export const load: LayoutLoad = async ({ fetch, depends }): Promise<UserData> => {
-	if (!browser) return {};
+export const load: LayoutLoad = async ({ depends }): Promise<UserData> => {
 	depends('app:profile');
-
-	const raw = localStorage.getItem('pdnode_auth_user');
-
-	if (!raw) {
-		console.log('not login yet');
-		return {};
-	}
-
-	let token: string | undefined;
+	if (!pb.authStore.isValid) return {};
 	try {
-		token = JSON.parse(raw)?.data?.token;
-	} catch {
-		localStorage.removeItem('pdnode_auth_user');
-		console.log('token parse failed');
-		return {};
-	}
-
-	if (!token) return {};
-
-	try {
-		const res = await fetch('/api/v1/account/profile', {
-			headers: {
-				Accept: 'application/json',
-				Authorization: `Bearer ${token}`
-			}
-		});
-
-		if (!res.ok) {
-			if (res.status === 401) localStorage.removeItem('pdnode_auth_user');
-			console.warn(await apiErrorMessage(res));
-
-			return {};
-		}
-
-		const payload: ApiResponse<User> = await res.json();
-		return { user: payload.data, token };
-	} catch {
-		console.log('request current user failed');
+		const { record, token } = await users.authRefresh<User>();
+		return { user: record, token };
+	} catch (err) {
+		if (!(err instanceof ClientResponseError) || err.status !== 401) throw err;
+		pb.authStore.clear();
 		return {};
 	}
 };

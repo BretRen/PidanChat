@@ -10,7 +10,7 @@
 	import type { Workspace } from '#lib/type.ts';
 
 	interface Props {
-		workspace: Pick<Workspace, 'id' | 'name' | 'role'>;
+		workspace: Pick<Workspace, 'id' | 'name' | 'role' | 'permissions'>;
 		token: string;
 	}
 
@@ -117,7 +117,7 @@
 			Open <ExternalLink {color} size={16} />
 		</a>
 	</li>
-	{#if workspace.role === 'owner' || workspace.role === 'admin'}
+	{#if workspace.permissions.includes('workspace.update')}
 		<li>
 			<button
 				type="button"

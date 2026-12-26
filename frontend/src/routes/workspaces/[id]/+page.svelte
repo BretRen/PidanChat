@@ -7,14 +7,14 @@
 	import type { ApiResponse, Message } from '#lib/type.ts';
 	import type { PageProps } from './$types';
 
-	const POLL_INTERVAL_MS = 5000;
+	import { pb } from '#lib/pb.ts';
 
 	let { data }: PageProps = $props();
 
 	const chat = $derived('loadError' in data ? undefined : data);
 
 	let inviteOpen = $state(false);
-	const canInvite = $derived(chat?.workspace.role === 'owner' || chat?.workspace.role === 'admin');
+	const canInvite = $derived(chat?.workspace.permissions.includes('members.invite'));
 
 	let activeChannelId = $state<string | undefined>();
 	const activeChannel = $derived(
@@ -23,79 +23,150 @@
 
 	let messages = $state<Message[]>([]);
 	let error = $state<string | undefined>();
-	let jumpToBottom = $state(false);
+	const pageSize = 50;
+	let loadingOlder = $state(false);
+	let hasMore = $state(false);
+	let ready = $state(false);
+	let historyError = $state('');
+	let sending = $state(false);
+	let loadOlder = $state<() => Promise<void>>();
+	let refreshMessages: (() => void) | undefined;
 
-	async function requestMessages(channelId: string) {
-		if (!chat) return;
-		const token = chat.token;
-		if (!token) return;
-
-		const workspaceId = chat.workspace.id;
-
-		try {
-			const res = await fetch(`/api/v1/workspaces/${workspaceId}/channels/${channelId}/messages`, {
-				headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
-			});
-			// The user may have switched channels while the request was in flight.
-			if (activeChannel?.id !== channelId) return;
-
-			if (!res.ok) {
-				error = await apiErrorMessage(res);
-				return;
-			}
-
-			const { data: list }: ApiResponse<Message[]> = await res.json();
-			// Connected again: clear a stale error only after a successful load.
-			error = undefined;
-			messages = list;
-		} catch {
-			error = 'Unable to load messages. Please try again.';
-		}
-	}
-
-	// Loads on entry and again whenever the selected channel changes.
 	$effect(() => {
-		if (!activeChannel) return;
+		const channelId = activeChannel?.id;
+		const token = chat?.token;
 		messages = [];
 		error = undefined;
-		jumpToBottom = true;
-		requestMessages(activeChannel.id);
-	});
+		historyError = '';
+		loadingOlder = false;
+		hasMore = false;
+		ready = false;
+		sending = false;
+		if (!channelId || !chat || !token) return;
 
-	// Polls the active channel so both sides of a conversation stay current.
-	$effect(() => {
-		if (!activeChannel) return;
-		const channelId = activeChannel.id;
-		const timer = setInterval(() => {
-			// Skip background tabs; the next visible tick catches up.
-			if (document.hidden) return;
-			requestMessages(channelId);
-		}, POLL_INTERVAL_MS);
-		return () => clearInterval(timer);
-	});
+		const url = `/api/v1/workspaces/${chat.workspace.id}/channels/${channelId}/messages`;
+		const controller = new AbortController();
+		const { signal } = controller;
+		let refreshing = false;
+		let queued = false;
+		let revision = 0;
 
-	// Keeps the newest message in view without yanking a user who scrolled up.
-	$effect(() => {
-		const count = messages.length;
-		const log = document.querySelector('[aria-label="Messages"]');
-		if (!log) return;
-
-		if (jumpToBottom && count > 0) {
-			jumpToBottom = false;
-			log.scrollTop = log.scrollHeight;
-			return;
+		async function fetchPage(before?: string) {
+			const res = await fetch(before ? url + '?before=' + encodeURIComponent(before) : url, {
+				headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+				signal
+			});
+			if (!res.ok) {
+				if (!signal.aborted && [401, 403, 404].includes(res.status)) {
+					revision++;
+					messages = [];
+					ready = false;
+					hasMore = false;
+					historyError = '';
+				}
+				throw new Error(await apiErrorMessage(res));
+			}
+			const { data }: ApiResponse<Message[]> = await res.json();
+			return data;
 		}
 
-		const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-		if (!nearBottom) return;
-		log.scrollTop = log.scrollHeight;
-	});
+		loadOlder = async () => {
+			const before = messages[0]?.id;
+			if (signal.aborted || !before || !hasMore || loadingOlder) return;
+			const start = revision;
+			loadingOlder = true;
+			historyError = '';
+			try {
+				const older = await fetchPage(before);
+				if (signal.aborted || start !== revision || messages[0]?.id !== before) return;
+				messages = [...older, ...messages];
+				hasMore = older.length === pageSize;
+			} catch (err) {
+				if (signal.aborted) return;
+				const reason = err instanceof Error ? err.message : 'Unable to load older messages.';
+				if (ready) historyError = reason;
+				else error = reason;
+			} finally {
+				if (!signal.aborted) loadingOlder = false;
+			}
+		};
 
+		// Coalesce bursts of SSE events without dropping a refresh during a request.
+		async function syncLatest() {
+			if (signal.aborted) return;
+			if (refreshing) {
+				queued = true;
+				return;
+			}
+			refreshing = true;
+			const start = revision;
+			try {
+				let page = await fetchPage();
+				if (signal.aborted || start !== revision) return;
+				const newest = messages.at(-1)?.id;
+				const pages = [page];
+				while (newest && page.length === pageSize && !page.some((item) => item.id === newest)) {
+					page = await fetchPage(page[0].id);
+					if (signal.aborted || start !== revision) return;
+					pages.push(page);
+				}
+				const incoming = pages.reverse().flat();
+				const overlap = incoming.length
+					? messages.findIndex((item) => item.id === incoming[0].id)
+					: -1;
+				if (overlap < 0 || page.length < pageSize) {
+					messages = incoming;
+					hasMore = page.length === pageSize;
+				} else {
+					messages = [...messages.slice(0, overlap), ...incoming];
+				}
+				ready = true;
+				error = undefined;
+			} catch (err) {
+				if (signal.aborted) return;
+				error = err instanceof Error ? err.message : 'Unable to load messages. Please try again.';
+			} finally {
+				refreshing = false;
+				if (queued) {
+					queued = false;
+					void syncLatest();
+				}
+			}
+		}
+
+		const refresh = () => {
+			if (!document.hidden) void syncLatest();
+		};
+		refreshMessages = syncLatest;
+		void syncLatest();
+		const sub = pb
+			.collection('messages')
+			.subscribe('*', refresh, {
+				filter: pb.filter('channel_id = {:channelId}', { channelId }),
+				fields: 'id'
+			})
+			.then((unsubscribe) => {
+				if (signal.aborted) void unsubscribe();
+				else refresh();
+				return unsubscribe;
+			})
+			.catch(() => undefined);
+		const reconnect = pb.realtime.subscribe('PB_CONNECT', refresh).catch(() => undefined);
+		const timer = setInterval(refresh, 30000);
+		document.addEventListener('visibilitychange', refresh);
+		return () => {
+			controller.abort();
+			refreshMessages = undefined;
+			loadOlder = undefined;
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', refresh);
+			void sub.then((fn) => fn?.());
+			void reconnect.then((fn) => fn?.());
+		};
+	});
 	function handleSelectChannel(id: string) {
 		activeChannelId = id;
 	}
-
-	let sending = $state(false);
 
 	async function handleSendMessage(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		const form = event.currentTarget;
@@ -106,6 +177,8 @@
 		if (!token) return;
 
 		const channelId = activeChannel.id;
+		const refresh = refreshMessages;
+		if (!refresh) return;
 		sending = true;
 		error = undefined;
 
@@ -122,20 +195,15 @@
 					body: JSON.stringify({ content })
 				}
 			);
-			if (activeChannel?.id !== channelId) return;
-
-			if (!res.ok) {
-				error = await apiErrorMessage(res);
-				return;
-			}
-
-			const { data: message }: ApiResponse<Message> = await res.json();
-			messages.push(message);
+			if (!res.ok) throw new Error(await apiErrorMessage(res));
+			if (refresh !== refreshMessages) return;
 			form.reset();
-		} catch {
-			error = 'Unable to send the message. Please try again.';
+			refresh();
+		} catch (err) {
+			if (refresh !== refreshMessages) return;
+			error = err instanceof Error ? err.message : 'Unable to send the message. Please try again.';
 		} finally {
-			sending = false;
+			if (refresh === refreshMessages) sending = false;
 		}
 	}
 </script>
@@ -168,8 +236,13 @@
 		{error}
 		onInvite={canInvite ? () => (inviteOpen = true) : undefined}
 		onSelect={handleSelectChannel}
-		onSend={handleSendMessage}
+		onSend={data.workspace.permissions.includes('messages.send') ? handleSendMessage : undefined}
 		{sending}
+		{loadOlder}
+		{loadingOlder}
+		{hasMore}
+		{historyError}
+		{ready}
 	/>
 	{#if canInvite && data.token && inviteOpen}
 		{#key data.workspace.id}

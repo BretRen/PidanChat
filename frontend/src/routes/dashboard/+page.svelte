@@ -13,7 +13,7 @@
 		timeStyle: 'short'
 	});
 
-	let isVerified = $derived(data.user?.unverifiedEmail === null);
+	let isVerified = $derived(data.user?.verified);
 
 	// Workspace
 	let modalOpen = $state(false);
@@ -157,6 +157,8 @@
 			placeholder="e.g. Pdnode Team"
 			oninput={handleNameInput}
 			bind:value={workspaceName}
+			minlength="3"
+			maxlength="48"
 			required
 		/>
 	</fieldset>
@@ -169,6 +171,7 @@
 			bind:value={workspaceSlug}
 			oninput={handleSlugInput}
 			required
+			minlength="3"
 			maxlength="48"
 			pattern="^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
 		/>

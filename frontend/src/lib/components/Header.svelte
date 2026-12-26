@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { MenuItem, UserData } from '#lib/type.ts';
 	import AvatarDropdown from '#lib/components/AvatarDropdown.svelte';
-	import { apiErrorMessage } from '#lib/errors.ts';
-	import { toast } from '#lib/toast.svelte.ts';
+	import { pb } from '#lib/pb.ts';
 
 	let { data }: { data: UserData } = $props();
 
@@ -19,21 +18,8 @@
 	];
 
 	async function logout() {
-		const res = await fetch('/api/v1/account/logout', {
-			method: 'POST',
-			headers: {
-				Accept: 'application/json',
-				Authorization: `Bearer ${data.token}`
-			}
-		});
-
-		if (res.ok || res.status === 401) {
-			localStorage.removeItem('pdnode_auth_user');
-			await goto(resolve('/login'), { replaceState: true, invalidateAll: true });
-			return;
-		}
-
-		toast.error(await apiErrorMessage(res));
+		pb.authStore.clear();
+		await invalidate('app:profile');
 	}
 </script>
 
@@ -49,7 +35,7 @@
 				<li><a class="btn btn-ghost" href={resolve('/dashboard')}>Dashboard</a></li>
 				<AvatarDropdown
 					id={data.user?.id ?? 'unknown'}
-					name={data.user?.nickname ?? 'unknown'}
+					name={data.user?.name ?? 'unknown'}
 					subtitle={data.user?.email}
 					items={menuItems}
 					onLogout={logout}

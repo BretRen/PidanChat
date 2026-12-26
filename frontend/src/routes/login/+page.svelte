@@ -1,8 +1,7 @@
 <script lang="ts">
-	import type { ApiResponse, AuthData } from '#lib/type.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { apiErrorMessage } from '#lib/errors.ts';
+	import { users, accountError, normalizeEmail } from '#lib/pb.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 
@@ -34,24 +33,7 @@
 		isLoading = true;
 
 		try {
-			const res = await fetch('/api/v1/auth/login', {
-				method: 'POST',
-				headers: {
-					Accept: 'application/json',
-					'Content-Type': 'application/json'
-				},
-				body: JSON.stringify({
-					email,
-					password
-				})
-			});
-
-			if (!res.ok) {
-				errorMessage = await apiErrorMessage(res);
-				return;
-			}
-			const data: ApiResponse<AuthData> = await res.json();
-			localStorage.setItem('pdnode_auth_user', JSON.stringify(data));
+			await users.authWithPassword(normalizeEmail(email), password);
 			isSuccess = true;
 			errorMessage = '';
 
@@ -66,8 +48,8 @@
 			} else {
 				await goto(resolve('/dashboard'), { replace: true, refreshAll: true });
 			}
-		} catch {
-			errorMessage = 'Unable to complete the request. Please try again.';
+		} catch (err) {
+			errorMessage = accountError(err);
 		} finally {
 			isLoading = false;
 		}

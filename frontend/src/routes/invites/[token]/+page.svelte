@@ -38,8 +38,8 @@
 			if (signal.aborted) return;
 			if (res.status === 401) {
 				await goto(resolve(`/login?returnTo=${returnTo}`), {
-					replaceState: true,
-					invalidateAll: true
+					replace: true,
+					refreshAll: true
 				});
 				return;
 			}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { apiErrorMessage } from '#lib/errors.ts';
+	import { users, accountError } from '#lib/pb.ts';
 	import NewPasswordField from '#lib/components/NewPasswordField.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -25,28 +25,12 @@
 		isLoading = true;
 
 		try {
-			const res = await fetch('/api/v1/auth/reset-password', {
-				method: 'PUT',
-				headers: {
-					Accept: 'application/json',
-					'Content-Type': 'application/json'
-				},
-				body: JSON.stringify({
-					newPassword: password,
-					token
-				})
-			});
-
-			if (!res.ok) {
-				errorMessage = await apiErrorMessage(res);
-				return;
-			}
-
+			await users.confirmPasswordReset(token ?? '', password, password);
 			isSuccess = true;
 			errorMessage = '';
 			await invalidate('app:profile');
-		} catch {
-			errorMessage = 'Unable to complete the request. Please try again.';
+		} catch (err) {
+			errorMessage = accountError(err);
 		} finally {
 			isLoading = false;
 		}
@@ -54,7 +38,7 @@
 </script>
 
 <svelte:head>
-	<title>Login · PidanChat</title>
+	<title>Reset Password · PidanChat</title>
 </svelte:head>
 
 <div class="flex flex-1 items-center justify-center bg-base-200 p-4">

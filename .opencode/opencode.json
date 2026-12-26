@@ -1,8 +1,0 @@
-{
-  "permission": {
-    "skill": {
-      "flow-apply": "deny",
-      "flow-code-re-review": "deny"
-    }
-  }
-}

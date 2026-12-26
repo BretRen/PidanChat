@@ -8,22 +8,18 @@ export interface Person {
 	initials: string;
 }
 
-export interface User extends Person {
+export interface User {
+	id: string;
+	name: string;
 	email: string;
-	unverifiedEmail: string | null;
-	createdAt: string;
-	updatedAt: string | null;
+	verified: boolean;
+	created: string;
+	updated: string;
 }
 
 export interface UserData {
 	user?: User;
 	token?: string;
-}
-
-export interface AuthData {
-	user: User;
-	token: string;
-	status?: 'authenticated';
 }
 
 export type WorkspaceRole = 'owner' | 'admin' | 'member';
@@ -34,6 +30,8 @@ export interface Workspace {
 	slug: string;
 	ownerId: string;
 	role: WorkspaceRole;
+	permissions: permissions;
+	membershipId: string;
 	createdAt: string;
 }
 
@@ -46,11 +44,12 @@ export interface Channel {
 	createdAt: string;
 }
 
-export type ChatChannel = Pick<Channel, 'id' | 'name'> & Partial<Pick<Channel, 'description'>>; // Actually I even don't know what it is
+export type ChatChannel = Pick<Channel, 'id' | 'name'> & Partial<Pick<Channel, 'description'>>;
 
 export interface Message {
 	id: string;
 	channelId: string;
+
 	content: string;
 	createdAt: string;
 	sender: Person;
@@ -73,3 +72,12 @@ export interface ToastItem {
 	variant: ToastVariant;
 	duration: number;
 }
+
+export type permissions = [
+	'workspace.update',
+	'members.invite',
+	'members.remove',
+	'channels.manage',
+	'messages.send',
+	'messages.manage'
+];

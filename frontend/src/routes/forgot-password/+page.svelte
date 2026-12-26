@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { apiErrorMessage } from '#lib/errors.ts';
+	import { users, accountError, normalizeEmail } from '#lib/pb.ts';
 
 	let email = $state('');
 
@@ -23,24 +23,11 @@
 		isLoading = true;
 
 		try {
-			const res = await fetch('/api/v1/auth/forgot-password', {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json'
-				},
-				body: JSON.stringify({
-					email
-				})
-			});
-
-			if (!res.ok) {
-				errorMessage = await apiErrorMessage(res);
-				return;
-			}
+			await users.requestPasswordReset(normalizeEmail(email));
 			isSuccess = true;
 			errorMessage = '';
-		} catch {
-			errorMessage = 'Unable to complete the request. Please try again.';
+		} catch (err) {
+			errorMessage = accountError(err);
 		} finally {
 			isLoading = false;
 		}

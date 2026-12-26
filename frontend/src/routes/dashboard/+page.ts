@@ -6,7 +6,7 @@ import type { ApiResponse, Workspace } from '#lib/type.ts';
 export const load: PageLoad = async ({ parent, fetch, depends }) => {
 	const { user, token } = await parent();
 	if (!token || !user) redirect(302, '/login');
-	if (user.email === user.unverifiedEmail) return { workspaces: null };
+	if (!user.verified) return { workspaces: null };
 
 	depends('app:workspaces');
 	try {

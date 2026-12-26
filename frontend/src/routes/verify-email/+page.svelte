@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { apiErrorMessage } from '#lib/errors.ts';
+	import { users, accountError } from '#lib/pb.ts';
 	import { page } from '$app/state';
 	import { invalidate } from '$app/navigation';
 
@@ -13,18 +13,12 @@
 				errorMessage = 'Missing verification token.';
 				return;
 			}
-			const res = await fetch(`/api/v1/email-verifications/${encodeURIComponent(token)}`, {
-				method: 'PUT',
-				headers: {
-					Accept: 'application/json'
-				}
-			});
-
-			if (!res.ok) {
-				errorMessage = await apiErrorMessage(res);
+			try {
+				await users.confirmVerification(token);
+			} catch (err) {
+				errorMessage = accountError(err);
 				return;
 			}
-
 			isSuccess = true;
 			await invalidate('app:profile');
 		}

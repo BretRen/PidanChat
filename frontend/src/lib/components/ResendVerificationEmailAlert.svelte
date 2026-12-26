@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { apiErrorMessage } from '#lib/errors.ts';
+	import { users, accountError, normalizeEmail } from '#lib/pb.ts';
 	import type { User } from '#lib/type.ts';
 
 	let { user, token, onlyButton }: { user?: User; token: string; onlyButton?: boolean } = $props();
 
-	let isVerified = $derived(user?.unverifiedEmail === null);
+	let isVerified = $derived(user?.verified);
 
 	let disabled = $state(false);
 	let loading = $state(false);
@@ -18,8 +18,7 @@
 		if (cooldownTimer) clearInterval(cooldownTimer);
 	});
 
-	// The server always answers 204 and enforces its own one-minute cooldown,
-	// so the client tracks the same window to re-enable the button.
+	// Prevent accidental duplicate requests from this view.
 	function startCooldown() {
 		disabled = true;
 		cooldownRemaining = 60;
@@ -39,22 +38,11 @@
 		errorMessage = '';
 
 		try {
-			const res = await fetch('/api/v1/account/email-verifications', {
-				method: 'POST',
-				headers: {
-					Accept: 'application/json',
-					Authorization: `Bearer ${token}`
-				}
-			});
-
-			if (!res.ok) {
-				errorMessage = await apiErrorMessage(res);
-				return;
-			}
-
+			if (!token || !user) return;
+			await users.requestVerification(normalizeEmail(user.email));
 			startCooldown();
-		} catch {
-			errorMessage = 'Unable to send the email. Please check your connection and try again.';
+		} catch (err) {
+			errorMessage = accountError(err);
 		} finally {
 			loading = false;
 		}

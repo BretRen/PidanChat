@@ -5,7 +5,7 @@
 	<section class="flex flex-col items-center justify-center">
 		<h1 class="text-center text-5xl font-bold">PidanChat</h1>
 		<p class="py-6 text-center text-gray-500">
-			A workspace chat app built with AdonisJS and SvelteKit, like Slack!
+			A workspace chat app built with Pocketbase and Svelte, like Slack!
 		</p>
 	</section>
 

@@ -1,29 +1,10 @@
 services:
-  api:
-    build:
-      context: .
-      target: api
-      secrets: [npmrc]
+  pidanchat:
+    build: .
     restart: unless-stopped
-    env_file: ${PIDANCHAT_ENV_FILE:-.env.production.local}
-    environment:
-      NODE_ENV: production
-      HOST: 0.0.0.0
-      PORT: "3333"
-      DB_DATABASE: db.sqlite3
-    volumes:
-      - data:/app/tmp
-  web:
-    build:
-      context: .
-      target: web
-      secrets: [npmrc]
-    restart: unless-stopped
-    depends_on: [api]
     ports:
-      - "127.0.0.1:${WEB_PORT:-8080}:80"
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - pidanchat_native:/data
 volumes:
-  data:
-secrets:
-  npmrc:
-    file: ${PLUS_NPMRC:-${HOME}/.npmrc}
+  pidanchat_native:

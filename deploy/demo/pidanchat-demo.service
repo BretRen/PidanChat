@@ -1,9 +1,0 @@
-[Unit]
-Description=Reset the disposable PidanChat demo API
-Requires=docker.service
-After=docker.service
-
-[Service]
-Type=oneshot
-WorkingDirectory=/opt/pidanchat-demo
-ExecStart=/usr/bin/docker compose -p pidanchat-demo restart api
