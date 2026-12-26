@@ -1,15 +1,12 @@
 package chat
 
 import (
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 	"unicode/utf8"
 
 	"ganigeorgiev.com/pocketbase/dbx"
-	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
@@ -28,20 +25,6 @@ type object = map[string]any
 
 func now() string { return types.NowDateTime().String() }
 
-func uniqueConflict(err error) bool {
-	var fields validation.Errors
-	if !errors.As(err, &fields) {
-		return false
-	}
-	for _, field := range fields {
-		var issue validation.Error
-		if errors.As(field, &issue) && issue.Code() == "validation_not_unique" {
-			return true
-		}
-	}
-	return false
-}
-
 func createRecord(a app, collection string, fields object) (*core.Record, error) {
 	c, err := a.FindCollectionByNameOrId(collection)
 	if err != nil {
@@ -57,10 +40,6 @@ func createRecord(a app, collection string, fields object) (*core.Record, error)
 	return r, nil
 }
 
-func fail(status int, msg string) error { return router.NewApiError(status, msg, nil) }
-
-func missing() error { return fail(404, "Workspace or resource not found") }
-
 func ok(e *event, code int, data any) error { return e.JSON(code, object{"data": data}) }
 
 func exec(a app, q string, p params) error {
@@ -69,13 +48,6 @@ func exec(a app, q string, p params) error {
 }
 
 func row(a app, q string, p params, out ...any) error { return a.DB().NewQuery(q).Bind(p).Row(out...) }
-
-func found(err error) error {
-	if errors.Is(err, sql.ErrNoRows) {
-		return missing()
-	}
-	return err
-}
 
 func valid(s string, low, high int) bool {
 	n := utf8.RuneCountInString(s)
@@ -102,7 +74,7 @@ func body(e *event, dst any) error {
 }
 
 func Register(r *router.Router[*event]) {
-	g := r.Group("/api/v1").Bind(apis.RequireAuth("users"))
+	g := r.Group("/api/v1").BindFunc(handleErrors).Bind(apis.RequireAuth("users"))
 
 	g.POST("/account/logout", logout)
 	g.GET("/workspaces", list)
