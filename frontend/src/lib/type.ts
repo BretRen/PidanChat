@@ -41,10 +41,12 @@ export interface Channel {
 	name: string;
 	description: string | null;
 	isPrivate: boolean;
+	joined: boolean;
 	createdAt: string;
 }
 
-export type ChatChannel = Pick<Channel, 'id' | 'name'> & Partial<Pick<Channel, 'description'>>;
+export type ChatChannel = Pick<Channel, 'id' | 'name' | 'joined'> &
+	Partial<Pick<Channel, 'description'>>;
 
 export interface Message {
 	id: string;

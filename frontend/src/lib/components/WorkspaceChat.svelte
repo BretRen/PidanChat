@@ -10,7 +10,10 @@
 	import Avatar from './Avatar.svelte';
 
 	import type { ChatChannel, Message, User, Workspace } from '#lib/type.ts';
-	import { ChevronDown, Settings } from '@lucide/svelte';
+	import BrowseChannels from './BrowseChannels.svelte';
+	import { invalidate } from '$app/navigation';
+	import { apiErrorMessage } from '#lib/errors.ts';
+	import { ChevronDown, Settings, Compass, Plus } from '@lucide/svelte';
 	import ChannelSettings from './ChannelSettings.svelte';
 	import { pb } from '#lib/pb.ts';
 
@@ -20,7 +23,7 @@
 		channels: ChatChannel[];
 		activeChannel?: ChatChannel;
 		messages?: Message[];
-		onSelect?: (id: string) => void;
+		onSelect: (id: string) => void;
 		onInvite?: () => void;
 		onSend?: (event: SubmitEvent & { currentTarget: HTMLFormElement }) => void;
 		sending?: boolean;
@@ -50,7 +53,7 @@
 		hasMore
 	}: Props = $props();
 
-	let canSend = $derived(!!activeChannel && !!onSend && !sending);
+	let canSend = $derived(!!activeChannel?.joined && !!onSend && !sending);
 
 	let placeholder = $derived(
 		!activeChannel
@@ -84,6 +87,45 @@
 	let settings = $state<ReturnType<typeof WorkspaceSettings>>();
 
 	let openChannelSetting = $state(false);
+	const joinedChannels = $derived(channels.filter((c) => c.joined));
+	const canManage = $derived(workspace.permissions.includes('channels.manage'));
+	let browsing = $state(false);
+	let pendingId = $state('');
+	let membershipError = $state('');
+
+	function browse() {
+		membershipError = '';
+		browsing = true;
+	}
+
+	async function setChannelMembership(channelId: string, joined: boolean) {
+		if (pendingId) return;
+		pendingId = channelId;
+		membershipError = '';
+		const url = `/api/v1/workspaces/${workspace.id}/channels`;
+		try {
+			const response = await fetch(`${url}/${channelId}/membership`, {
+				method: joined ? 'PUT' : 'DELETE',
+				headers: { Authorization: `Bearer ${pb.authStore.token}` }
+			});
+			if (!response.ok) {
+				membershipError = await apiErrorMessage(response);
+				return;
+			}
+			// Pin the default selection so leaving it keeps the same history in preview.
+			if (activeChannel?.id === channelId) onSelect(channelId);
+			try {
+				await invalidate(url);
+				openChannelSetting = false;
+			} catch {
+				membershipError = 'Membership updated. Reload to refresh the channel list.';
+			}
+		} catch {
+			membershipError = 'Could not update channel membership. Please try again.';
+		} finally {
+			pendingId = '';
+		}
+	}
 </script>
 
 <div
@@ -135,28 +177,42 @@
 			</ul>
 		</div>
 
-		<h2
-			class="hidden px-5 pt-6 pb-2 text-xs font-semibold tracking-widest text-base-content/70 uppercase md:block"
-		>
-			Channels
-		</h2>
+		<div class="hidden items-center justify-between px-5 pt-4 md:flex">
+			<h2 class="text-xs font-semibold tracking-widest text-base-content/70 uppercase">Channels</h2>
+			{#if canManage}<button
+					class="btn btn-square btn-ghost btn-xs"
+					aria-label="Create channel"
+					onclick={() => settings?.open('Channels')}
+				>
+					<Plus size={16} />
+				</button>{/if}
+		</div>
 		<nav
 			aria-label="Channels"
 			class="flex gap-1 overflow-x-auto p-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:px-3"
 		>
-			{#each channels as channel (channel.id)}
+			<button
+				type="button"
+				class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200"
+				onclick={browse}
+				disabled={!!pendingId}
+			>
+				<Compass size={16} /> Browse Channels
+			</button>
+			{#each joinedChannels as channel (channel.id)}
 				<button
 					type="button"
 					aria-current={activeChannel?.id === channel.id ? 'page' : undefined}
 					class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-base-content hover:bg-base-200 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:hover:bg-primary/10 md:w-full"
-					onclick={() => onSelect?.(channel.id)}
-					disabled={!onSelect}
+					onclick={() => {
+						membershipError = '';
+						onSelect(channel.id);
+					}}
+					disabled={!!pendingId}
 				>
 					<Hash size={16} class="shrink-0 opacity-80" />
 					<span class="truncate">{channel.name}</span>
 				</button>
-			{:else}
-				<p class="px-3 py-2 text-sm text-base-content/70">No channels available</p>
 			{/each}
 		</nav>
 
@@ -188,13 +244,17 @@
 					<UserPlus size={16} /> Invite
 				</button>
 			{/if}
-			{#if workspace.permissions.includes('channels.manage')}
+			{#if activeChannel}
 				<button
+					disabled={!!pendingId}
 					type="button"
 					class="btn btn-sm"
 					aria-label="Channel settings"
 					title="Channel settings"
-					onclick={() => (openChannelSetting = true)}
+					onclick={() => {
+						membershipError = '';
+						openChannelSetting = true;
+					}}
 				>
 					<Settings size={16} />
 				</button>
@@ -211,7 +271,14 @@
 				if (log.scrollTop <= 200 && hasMore && !loadingOlder && !historyError) void loadOlder?.();
 			}}
 		>
-			{#if hasMore}
+			{#if !activeChannel}
+				<div class="m-auto flex flex-col items-center gap-3 text-center">
+					<Compass size={36} class="text-primary" />
+					<h3 class="text-xl font-bold">No channels joined yet</h3>
+					<p class="text-sm text-base-content/65">Browse channels to find a conversation.</p>
+					<button class="btn btn-primary" onclick={browse}>Browse Channels</button>
+				</div>
+			{:else if hasMore}
 				<div class="flex h-10 shrink-0 items-center justify-center">
 					{#if historyError}<span class="truncate text-xs text-error" role="alert">
 							{historyError}
@@ -269,47 +336,96 @@
 			{#if error}<p role="alert" class="mb-2 text-sm whitespace-pre-line text-error">
 					{error}
 				</p>{/if}
-			<form
-				class="flex items-end gap-2 rounded-2xl border border-base-300 bg-base-100 p-2 shadow-sm focus-within:border-primary"
-				onsubmit={(event) => {
-					event.preventDefault();
-					onSend?.(event);
-				}}
-			>
-				<textarea
-					name="content"
-					aria-label="Message"
-					rows="2"
-					required
-					maxlength="4000"
-					disabled={!canSend}
-					{placeholder}
-					class="min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base outline-none"
-				></textarea>
-				<button
-					type="submit"
-					class="btn rounded-xl btn-primary"
-					aria-label="Send message"
-					disabled={!canSend}
+			{#if activeChannel && !activeChannel.joined}
+				{#if membershipError && !browsing && !openChannelSetting}<p
+						role="alert"
+						class="mb-2 text-sm text-error"
+					>
+						{membershipError}
+					</p>{/if}
+				<div
+					class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-base-300 bg-base-100 p-4"
 				>
-					{#if sending}<span class="loading loading-sm loading-spinner"
-						></span>{:else}<SendHorizontal size={17} />{/if}
-					<span class="hidden sm:inline">Send</span>
-				</button>
-			</form>
+					<p class="min-w-0 text-sm wrap-anywhere">
+						You're previewing <strong>#{activeChannel.name}</strong>
+					</p>
+					<button
+						class="btn btn-primary btn-sm"
+						disabled={!!pendingId}
+						onclick={() => activeChannel && setChannelMembership(activeChannel.id, true)}
+					>
+						{#if pendingId === activeChannel.id}<span class="loading loading-xs loading-spinner"
+							></span>{/if}Join Channel
+					</button>
+				</div>
+			{:else if activeChannel}
+				{#key activeChannel.id}
+					<form
+						class="flex items-end gap-2 rounded-2xl border border-base-300 bg-base-100 p-2 shadow-sm focus-within:border-primary"
+						onsubmit={(event) => {
+							event.preventDefault();
+							onSend?.(event);
+						}}
+					>
+						<textarea
+							name="content"
+							aria-label="Message"
+							rows="2"
+							required
+							maxlength="4000"
+							disabled={!canSend}
+							{placeholder}
+							class="min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base outline-none"
+						></textarea>
+						<button
+							type="submit"
+							class="btn rounded-xl btn-primary"
+							aria-label="Send message"
+							disabled={!canSend}
+						>
+							{#if sending}<span class="loading loading-sm loading-spinner"
+								></span>{:else}<SendHorizontal size={17} />{/if}
+							<span class="hidden sm:inline">Send</span>
+						</button>
+					</form>
+				{/key}
+			{/if}
 		</div>
 	</section>
 </div>
 
+<BrowseChannels
+	open={browsing}
+	{channels}
+	{pendingId}
+	errorMessage={membershipError}
+	onClose={() => {
+		browsing = false;
+		membershipError = '';
+	}}
+	onJoin={(id) => setChannelMembership(id, true)}
+	onSelect={(id) => {
+		onSelect(id);
+		browsing = false;
+		membershipError = '';
+	}}
+/>
 <WorkspaceSettings bind:this={settings} {workspace} />
 {#if activeChannel}
 	{#key activeChannel.id}
 		<ChannelSettings
 			channel={activeChannel}
+			{canManage}
+			changing={!!pendingId}
+			{membershipError}
+			onMembership={setChannelMembership}
 			workspaceId={workspace.id}
 			token={pb.authStore.token}
 			open={openChannelSetting}
-			onClose={() => (openChannelSetting = false)}
+			onClose={() => {
+				openChannelSetting = false;
+				membershipError = '';
+			}}
 		/>
 	{/key}
 {/if}

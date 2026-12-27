@@ -9,12 +9,20 @@
 
 	let {
 		channel,
+		canManage,
+		changing,
+		membershipError,
+		onMembership,
 		token,
 		workspaceId,
 		onClose,
 		open
 	}: {
 		channel: ChatChannel;
+		canManage: boolean;
+		changing: boolean;
+		membershipError: string;
+		onMembership: (id: string, joined: boolean) => Promise<void>;
 		workspaceId: string;
 		token: string;
 		onClose: () => void;
@@ -31,7 +39,7 @@
 	let submitting = $state(false);
 	let errorMessage = $state('');
 	async function submit() {
-		if (submitting || !canSubmit) return;
+		if (!canManage || changing || submitting || !canSubmit) return;
 		errorMessage = '';
 
 		submitting = true;
@@ -68,12 +76,13 @@
 
 	type Tab = 'About' | 'Settings';
 
-	const tabs: Tab[] = ['About', 'Settings'];
+	const tabs: Tab[] = $derived(canManage ? ['About', 'Settings'] : ['About']);
 	let tab = $state<Tab>('About');
 
 	$effect(() => {
 		if (open) {
 			untrack(() => {
+				tab = 'About';
 				newChannelName = channel.name;
 				newChannelDescription = channel.description;
 				errorMessage = '';
@@ -88,12 +97,12 @@
 	{open}
 	title="Channel Settings"
 	submitText="Save"
-	cancelText="Cancel"
+	cancelText={canManage && tab === 'Settings' ? 'Cancel' : 'Close'}
 	{onClose}
-	{submitting}
+	submitting={submitting || changing}
 	submitDisabled={!canSubmit}
-	{errorMessage}
-	onSubmit={submit}
+	errorMessage={membershipError || errorMessage}
+	onSubmit={canManage && tab === 'Settings' ? submit : undefined}
 	boxClass="h-[80dvh] max-h-125 w-[calc(100%-1.5rem)] max-w-2xl"
 >
 	<nav
@@ -104,6 +113,7 @@
 			<button
 				type="button"
 				class="flex shrink-0 items-center gap-2 border-b-2 border-transparent px-2 py-3 text-sm font-medium text-base-content/65 hover:text-base-content aria-pressed:border-primary aria-pressed:text-primary sm:px-3"
+				disabled={submitting || changing}
 				aria-pressed={tab === item}
 				onclick={() => (tab = item)}
 			>
@@ -112,20 +122,32 @@
 		{/each}
 	</nav>
 
-	{#if tab === 'About'}
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend">Channel Name</legend>
-			<p class="input w-full">{newChannelName}</p>
-		</fieldset>
-
-		<fieldset class="fieldset min-w-0">
-			<legend class="fieldset-legend">Channel Description</legend>
-			<p class="textarea h-28 w-full min-w-0 overflow-y-auto wrap-anywhere whitespace-pre-wrap">
-				{newChannelDescription}
+	{#if tab === 'About' || !canManage}
+		<div class="space-y-2 px-1">
+			<h4 class="text-lg font-semibold wrap-anywhere">#{channel.name}</h4>
+			<p class="text-sm wrap-anywhere whitespace-pre-wrap text-base-content/70">
+				{channel.description || 'No description yet.'}
 			</p>
-		</fieldset>
-	{/if}
-	{#if tab === 'Settings'}
+		</div>
+		<div
+			class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-base-300 p-4"
+		>
+			<p class="text-sm">
+				{channel.joined ? 'You’re a member of this channel.' : 'You’re previewing this channel.'}
+			</p>
+			<button
+				type="button"
+				class="btn btn-soft btn-sm"
+				class:btn-error={channel.joined}
+				class:btn-primary={!channel.joined}
+				disabled={changing || submitting}
+				onclick={() => onMembership(channel.id, !channel.joined)}
+			>
+				{#if changing}<span class="loading loading-xs loading-spinner"></span>{/if}
+				{channel.joined ? 'Leave Channel' : 'Join Channel'}
+			</button>
+		</div>
+	{:else}
 		<label class="fieldset">
 			<span class="fieldset-legend">Channel Name</span>
 			<input
@@ -174,13 +196,15 @@
 		</section>
 	{/if}
 </FormModal>
-<DeleteChannelModal
-	open={openDelete}
-	onClose={(finished?) => {
-		openDelete = false;
-		if (finished) onClose();
-	}}
-	{channel}
-	{token}
-	{workspaceId}
-/>
+{#if canManage}
+	<DeleteChannelModal
+		open={openDelete}
+		onClose={(finished?) => {
+			openDelete = false;
+			if (finished) onClose();
+		}}
+		{channel}
+		{token}
+		{workspaceId}
+	/>
+{/if}

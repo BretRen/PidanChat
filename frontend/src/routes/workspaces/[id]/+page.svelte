@@ -18,7 +18,7 @@
 
 	let activeChannelId = $state<string | undefined>();
 	const activeChannel = $derived(
-		chat?.channels.find((c) => c.id === activeChannelId) ?? chat?.channels[0]
+		chat?.channels.find((c) => c.id === activeChannelId) ?? chat?.channels.find((c) => c.joined)
 	);
 
 	let messages = $state<Message[]>([]);
@@ -176,7 +176,7 @@
 	async function handleSendMessage(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		const form = event.currentTarget;
 		const content = String(new FormData(form).get('content') ?? '').trim();
-		if (!content || !chat || !activeChannel || sending) return;
+		if (!content || !chat || !activeChannel?.joined || sending) return;
 
 		const token = chat.token;
 		if (!token) return;

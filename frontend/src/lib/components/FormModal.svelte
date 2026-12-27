@@ -125,18 +125,20 @@
 				>
 					{cancelText}
 				</button>
-				<button
-					type="submit"
-					class="btn"
-					class:btn-error={destructive}
-					class:btn-primary={!destructive}
-					disabled={submitting || submitDisabled}
-				>
-					{#if submitting}
-						<span class="loading loading-sm"></span>
-					{/if}
-					{submitText}
-				</button>
+				{#if onSubmit}
+					<button
+						type="submit"
+						class="btn"
+						class:btn-error={destructive}
+						class:btn-primary={!destructive}
+						disabled={submitting || submitDisabled}
+					>
+						{#if submitting}
+							<span class="loading loading-sm"></span>
+						{/if}
+						{submitText}
+					</button>
+				{/if}
 			</div>
 		</form>
 	</div>
