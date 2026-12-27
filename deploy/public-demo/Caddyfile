@@ -1,0 +1,10 @@
+demo.example.com {
+	@allowed path /api/v1/* /api/realtime /api/collections/users/auth-with-password /api/collections/users/auth-refresh
+	@blocked path /_ /_/* /api /api/*
+
+	route {
+		reverse_proxy @allowed 127.0.0.1:8091
+		respond @blocked 404
+		reverse_proxy 127.0.0.1:8091
+	}
+}

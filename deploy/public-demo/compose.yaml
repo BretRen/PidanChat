@@ -1,0 +1,43 @@
+name: pidanchat-demo
+services:
+  seed:
+    profiles: [setup]
+    image: pidanchat-demo:local
+    pull_policy: never
+    command: ["seed", "/template"]
+    environment:
+      DEMO_URL: ${DEMO_URL:-http://127.0.0.1:8091}
+    volumes:
+      - template:/template
+  demo:
+    image: pidanchat-demo:local
+    build:
+      context: ../..
+      target: demo
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1.0
+    ports:
+      - "127.0.0.1:8091:8090"
+    volumes:
+      - template:/template:ro
+    tmpfs:
+      - /data:uid=10001,gid=10001,mode=0700,size=512m
+      - /tmp:uid=10001,gid=10001,mode=0700,size=32m
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        test -s /template/snapshot/data.db
+        cp -R /template/snapshot/. /data/
+        exec demo serve --http=0.0.0.0:8090 --dir=/data
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"
+volumes:
+  template:
+    name: pidanchat-demo-template-${TEMPLATE_VERSION:-v1}

@@ -11,3 +11,4 @@ frontend/.svelte-kit
 **/.env*
 **/.npmrc
 **/*.db
+!deploy/public-demo/seed/main.go
