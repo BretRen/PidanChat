@@ -3,8 +3,8 @@
 
 ## Features
 - [x] Channel Edit & Delete
-- [ ] Message Edit & Delete <- Skipped
-- [ ] Channel Membershi <- Working
+- [ ] Message Edit & Delete <- Working
+- [x] Channel Membership
 - [ ] SSE Incremental Message Synchronization (wow a long name)
 - [ ] Private Channels
   - [ ] New Permission: `manage_private_channels` For delete and look channels name
@@ -12,7 +12,9 @@
 - [ ] Channel Member Management
   - [ ] Remove
   - [ ] Invite
-  - [ ] Join
+  - [x] Join
+  - [ ] Leave
+  - [ ] List
 - [ ] Reply Messages
 - [ ] Unread message counts
 - [ ] Emoji Reaction
