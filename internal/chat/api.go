@@ -74,39 +74,75 @@ func body(e *event, dst any) error {
 }
 
 func Register(r *router.Router[*event]) {
-	g := r.Group("/api/v1").BindFunc(handleErrors).Bind(apis.RequireAuth("users"))
+	g := r.Group("/api/v1").
+		BindFunc(handleErrors).
+		Bind(apis.RequireAuth("users"))
 
-	g.POST("/account/logout", logout)
-	g.GET("/workspaces", list)
-	g.POST("/workspaces", create).BindFunc(verified)
-	g.POST("/invitations/{token}/accept", accept).BindFunc(verified).Unbind(apis.DefaultActivityLoggerMiddlewareId)
-	w := g.Group("/workspaces/{ws}")
+	// Account
+	account := g.Group("/account")
+	account.POST("/logout", logout)
+
+	// Invitations (global)
+	g.POST("/invitations/{token}/accept", accept).
+		BindFunc(verified).
+		Unbind(apis.DefaultActivityLoggerMiddlewareId)
+
+	// Workspaces
+	workspaces := g.Group("/workspaces")
+	workspaces.GET("", list)
+	workspaces.POST("", create).BindFunc(verified)
+
+	// Workspace
+	w := workspaces.Group("/{ws}")
 	w.GET("", scope("", show))
 	w.PATCH("", scope("workspace.update", rename))
 	w.DELETE("", scope(ownerOnly, destroy))
-	w.GET("/roles", scope("", roles))
-	w.POST("/roles", scope(ownerOnly, saveRole))
-	w.PATCH("/roles/{role}", scope(ownerOnly, saveRole))
-	w.DELETE("/roles/{role}", scope(ownerOnly, deleteRole))
-	w.GET("/members", scope("", members))
-	w.DELETE("/members/{member}", scope("members.remove", remove))
-	w.PUT("/members/{member}/roles/{role}", scope(ownerOnly, assign))
-	w.DELETE("/members/{member}/roles/{role}", scope(ownerOnly, assign))
-	w.POST("/invitations", scope("members.invite", invite))
-	w.GET("/invitations", scope("members.invite", pending))
-	w.DELETE("/invitations/{invitation}", scope("members.invite", revoke))
-	w.GET("/channels", scope("", channels))
-	w.POST("/channels", scope("channels.manage", newChannel))
-	w.PATCH("/channels/{channel}", scope("channels.manage", updateChannel))
-	w.DELETE("/channels/{channel}", scope("channels.manage", deleteChannel))
-	w.GET("/channels/{channel}/messages", scope("", history)).BindFunc(verified)
-	w.POST("/channels/{channel}/messages", scope("messages.send", post))
-	w.PUT("/channels/{channel}/membership", scope("", joinChannel))
-	w.DELETE("/channels/{channel}/membership", scope("", leaveChannel))
 
-	w.PATCH("/channels/{channel}/messages/{message}", scope("messages.send", editMessage))
-	w.DELETE("/channels/{channel}/messages/{message}", scope("", deleteMessage))
+	// Workspace roles
+	roles := w.Group("/roles")
+	roles.GET("", scope("", listRoles))
+	roles.POST("", scope(ownerOnly, saveRole))
+	roles.PATCH("/{role}", scope(ownerOnly, saveRole))
+	roles.DELETE("/{role}", scope(ownerOnly, deleteRole))
 
+	// Workspace members
+	members := w.Group("/members")
+	members.GET("", scope("", listMembers))
+
+	member := members.Group("/{member}")
+	member.DELETE("", scope("members.remove", remove))
+
+	// Workspace member roles
+	memberRoles := member.Group("/roles")
+	memberRoles.PUT("/{role}", scope(ownerOnly, assign))
+	memberRoles.DELETE("/{role}", scope(ownerOnly, assign))
+
+	// Workspace invitations
+	invitations := w.Group("/invitations")
+	invitations.POST("", scope("members.invite", invite))
+	invitations.GET("", scope("members.invite", pending))
+	invitations.DELETE("/{invitation}", scope("members.invite", revoke))
+
+	// Workspace channels
+	channels := w.Group("/channels")
+	channels.GET("", scope("", listChannels))
+	channels.POST("", scope("channels.manage", newChannel))
+
+	// Channel
+	channel := channels.Group("/{channel}")
+	channel.PATCH("", scope("channels.manage", updateChannel))
+	channel.DELETE("", scope("channels.manage", deleteChannel))
+
+	// Channel membership
+	channel.PUT("/membership", scope("", joinChannel))
+	channel.DELETE("/membership", scope("", leaveChannel))
+
+	// Channel messages
+	messages := channel.Group("/messages")
+	messages.GET("", scope("", history)).BindFunc(verified)
+	messages.POST("", scope("messages.send", post))
+	messages.PATCH("/{message}", scope("messages.send", editMessage))
+	messages.DELETE("/{message}", scope("", deleteMessage))
 }
 
 func verified(e *event) error {

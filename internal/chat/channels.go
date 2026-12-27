@@ -21,7 +21,7 @@ type channel struct {
 	Joined      bool    `json:"joined" db:"joined"`
 }
 
-func channels(a app, e *event, m actor) (result, error) {
+func listChannels(a app, e *event, m actor) (result, error) {
 	out := []channel{}
 	err := a.DB().NewQuery(`
 		SELECT c.id, c.name, c.workspace_id, c.description, c.created_at, c.is_private,

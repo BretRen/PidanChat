@@ -17,7 +17,7 @@ type role struct {
 	Raw         string          `db:"raw" json:"-"`
 }
 
-func roles(a app, _ *event, m actor) (result, error) {
+func listRoles(a app, _ *event, m actor) (result, error) {
 	out := []role{}
 	err := a.DB().NewQuery("SELECT id,key,name,is_system,permissions AS raw FROM workspace_roles WHERE workspace_id={:w} ORDER BY is_system DESC,name").Bind(params{"w": m.ID}).All(&out)
 	for i := range out {
@@ -89,7 +89,7 @@ type member struct {
 	Roles json.RawMessage `json:"roles"`
 }
 
-func members(a app, e *event, m actor) (result, error) {
+func listMembers(a app, e *event, m actor) (result, error) {
 	out := []member{}
 	err := a.DB().NewQuery(`SELECT m.id,m.user_id,u.name,json_group_array(p.role_id) FILTER(WHERE p.role_id IS NOT NULL) raw
  FROM workspace_members m JOIN users u ON m.user_id=u.id LEFT JOIN workspace_member_roles p ON p.workspace_id=m.workspace_id AND p.membership_id=m.id
