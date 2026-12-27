@@ -12,6 +12,17 @@ A lightweight, self-hosted, Slack-like chat website
 ## Roadmap
 See `ROADMAP.md`
 
+## How to use?
+Since Bugstage lacks CI/CD, I had an AI build one for me: https://pidanchat-cicd.pidanbret.com/
+It’s pure "vibecoding," so I’m not expecting much, as long as it gets the job done for my needs, that’s enough.
+- Source Code: https://git.pidanbret.com/pidanchat/cicd
+  
+You can run it based on the following
+
+Alternatively, download the corresponding binary file from https://git.pidanbret.com/pidanchat/pidanchat/releases and grant it execution permissions.
+
+Release notes will be posted here: https://git.pidanbret.com/pidanchat/discussions?category=Weekly+Update
+
 ## AI Notes
 This application has undergone a major AI-driven refactoring, refer to this [PR](https://git.pdnode.com/Pdnode/PidanChat/pulls/1).
 > But I do read most codes and trying don't depend on AI
