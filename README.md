@@ -9,6 +9,9 @@ A lightweight, self-hosted, Slack-like chat website
 
 **I’m not really sure how to check for this project on other platforms.**
 
+## Roadmap
+See `ROADMAP.md`
+
 ## AI Notes
 This application has undergone a major AI-driven refactoring, refer to this [PR](https://git.pdnode.com/Pdnode/PidanChat/pulls/1).
 > But I do read most codes and trying don't depend on AI
