@@ -117,31 +117,84 @@ func assign(a app, e *event, m actor) (result, error) {
 }
 
 func remove(a app, e *event, m actor) (result, error) {
-	p := params{"w": m.ID, "m": e.Request.PathValue("member")}
+	membershipID := e.Request.PathValue("member")
+
+	p := params{
+		"w": m.ID,
+		"m": membershipID,
+	}
+
 	var uid, email string
-	err := row(a, `SELECT u.id,u.email FROM workspace_members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id={:w} AND m.id={:m} AND m.status=1`, p, &uid, &email)
+
+	err := row(a, `
+        SELECT u.id, u.email
+        FROM workspace_members m
+        JOIN users u ON u.id=m.user_id
+        WHERE m.workspace_id={:w}
+        AND m.id={:m}
+        AND m.status=1
+    `, p, &uid, &email)
+
 	if err != nil {
 		return result{}, found(err)
 	}
+
 	target, err := resolve(a, m.ID, uid)
 	if err != nil {
 		return result{}, err
 	}
-	if uid == m.Owner || uid == e.Auth.Id || m.Role != "owner" && target.Role == "admin" {
+
+	if uid == m.Owner ||
+		uid == e.Auth.Id ||
+		(m.Role != "owner" && target.Role == "admin") {
 		return result{}, fail(403, "Protected member")
 	}
-	p["email"] = email
-	p["u"] = uid
-	p["t"] = now()
+
+	if err := deactivateMember(a, m.ID, membershipID, uid, email, 4); err != nil {
+		return result{}, err
+	}
+
+	return result{code: 204}, nil
+}
+
+func deactivateMember(
+	a app,
+	workspaceID, membershipID, userID, email string,
+	status int,
+) error {
+	p := params{
+		"w":      workspaceID,
+		"m":      membershipID,
+		"u":      userID,
+		"email":  email,
+		"t":      now(),
+		"status": status,
+	}
+
 	for _, q := range []string{
-		"UPDATE workspace_members SET status=4 WHERE workspace_id={:w} AND id={:m}",
-		"DELETE FROM workspace_member_roles WHERE workspace_id={:w} AND membership_id={:m}",
-		"DELETE FROM channel_members WHERE user_id={:u} AND channel_id IN (SELECT id FROM channels WHERE workspace_id={:w})",
-		"UPDATE workspace_invitations SET revoked_at={:t} WHERE workspace_id={:w} AND (created_by={:m} OR email={:email} COLLATE NOCASE) AND accepted_at=''",
+		`UPDATE workspace_members
+         SET status={:status}
+         WHERE workspace_id={:w} AND id={:m}`,
+
+		`DELETE FROM workspace_member_roles
+         WHERE workspace_id={:w} AND membership_id={:m}`,
+
+		`DELETE FROM channel_members
+         WHERE user_id={:u}
+         AND channel_id IN (
+             SELECT id FROM channels WHERE workspace_id={:w}
+         )`,
+
+		`UPDATE workspace_invitations
+         SET revoked_at={:t}
+         WHERE workspace_id={:w}
+         AND (created_by={:m} OR email={:email} COLLATE NOCASE)
+         AND accepted_at=''`,
 	} {
 		if err := exec(a, q, p); err != nil {
-			return result{}, err
+			return err
 		}
 	}
-	return result{code: 204}, nil
+
+	return nil
 }
