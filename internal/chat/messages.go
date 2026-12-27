@@ -32,7 +32,7 @@ func (msg *message) present() {
 
 func history(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if err := publicChannel(a, m.ID, c); err != nil {
+	if _, err := publicChannel(a, m.ID, c); err != nil {
 		return result{}, err
 	}
 	out := []message{}
@@ -77,7 +77,7 @@ func requireChannelMember(a app, channelID, userID string) error {
 }
 
 func findMessage(a app, workspaceID, channelID, messageID string) (*core.Record, error) {
-	if err := publicChannel(a, workspaceID, channelID); err != nil {
+	if _, err := publicChannel(a, workspaceID, channelID); err != nil {
 		return nil, err
 	}
 
@@ -91,7 +91,7 @@ func findMessage(a app, workspaceID, channelID, messageID string) (*core.Record,
 
 func post(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if err := publicChannel(a, m.ID, c); err != nil {
+	if _, err := publicChannel(a, m.ID, c); err != nil {
 		return result{}, err
 	}
 

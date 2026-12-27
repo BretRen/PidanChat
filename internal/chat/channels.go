@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 const defaultChannelName = "general"
@@ -66,9 +68,13 @@ func newChannel(a app, e *event, m actor) (result, error) {
 	return result{code: 201, data: channel{ID: r.Id, Name: name, Workspace: m.ID, Created: r.GetString("created_at"), Joined: true}}, nil
 }
 
-func publicChannel(a app, ws, c string) error {
-	var n int
-	return found(row(a, "SELECT 1 FROM channels WHERE id={:c} AND workspace_id={:w} AND is_private=0", params{"c": c, "w": ws}, &n))
+func publicChannel(a app, workspaceID, channelID string) (*core.Record, error) {
+	record, err := a.FindFirstRecordByFilter(
+		"channels",
+		"id={:c} && workspace_id={:w} && is_private=false",
+		params{"c": channelID, "w": workspaceID},
+	)
+	return record, found(err)
 }
 
 func updateChannel(a app, e *event, m actor) (result, error) {
@@ -79,16 +85,9 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 
 	c := e.Request.PathValue("channel")
 
-	record, err := a.FindFirstRecordByFilter(
-		"channels",
-		"id={:c} && workspace_id={:w} && is_private=false",
-		params{
-			"c": c,
-			"w": m.ID,
-		},
-	)
+	record, err := publicChannel(a, m.ID, c)
 	if err != nil {
-		return result{}, found(err)
+		return result{}, err
 	}
 
 	if err := body(e, &b); err != nil {
@@ -137,17 +136,9 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 func deleteChannel(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
 
-	record, err := a.FindFirstRecordByFilter(
-		"channels",
-		"id={:c} && workspace_id={:w} && is_private=false",
-		params{
-			"c": c,
-			"w": m.ID,
-		},
-	)
-
+	record, err := publicChannel(a, m.ID, c)
 	if err != nil {
-		return result{}, found(err)
+		return result{}, err
 	}
 
 	if record.GetString("name") == defaultChannelName {
@@ -163,7 +154,7 @@ func deleteChannel(a app, e *event, m actor) (result, error) {
 
 func joinChannel(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if err := publicChannel(a, m.ID, c); err != nil {
+	if _, err := publicChannel(a, m.ID, c); err != nil {
 		return result{}, err
 	}
 
@@ -176,7 +167,7 @@ func joinChannel(a app, e *event, m actor) (result, error) {
 
 func leaveChannel(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if err := publicChannel(a, m.ID, c); err != nil {
+	if _, err := publicChannel(a, m.ID, c); err != nil {
 		return result{}, err
 	}
 

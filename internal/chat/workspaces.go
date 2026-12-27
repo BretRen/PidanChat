@@ -226,7 +226,12 @@ func rename(a app, e *event, m actor) (result, error) {
 	if !valid(m.Name, 3, 50) {
 		return result{}, fail(422, "Name must have 3 to 50 characters")
 	}
-	return result{code: 200, data: m}, exec(a, "UPDATE workspaces SET name={:n} WHERE id={:w}", params{"n": m.Name, "w": m.ID})
+	record, err := a.FindRecordById("workspaces", m.ID)
+	if err != nil {
+		return result{}, found(err)
+	}
+	record.Set("name", m.Name)
+	return result{code: 200, data: m}, a.Save(record)
 }
 
 // Delete workspace by using actor

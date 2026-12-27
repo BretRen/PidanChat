@@ -57,19 +57,38 @@ func invite(a app, e *event, m actor) (result, error) {
 }
 
 func pending(a app, _ *event, m actor) (result, error) {
-	var out []struct {
-		ID      string `db:"id" json:"id"`
-		Email   string `db:"email" json:"email"`
-		Expires string `db:"expires_at" json:"expiresAt"`
+	records, err := a.FindRecordsByFilter(
+		"workspace_invitations",
+		"workspace_id={:w} && accepted_at='' && revoked_at='' && expires_at>{:t}",
+		"-created_at", 100, 0,
+		params{"w": m.ID, "t": now()},
+	)
+	if err != nil {
+		return result{}, err
 	}
-	err := a.DB().NewQuery("SELECT id,email,expires_at FROM workspace_invitations WHERE workspace_id={:w} AND accepted_at='' AND revoked_at='' AND expires_at>{:t} ORDER BY created_at DESC LIMIT 100").Bind(params{"w": m.ID, "t": now()}).All(&out)
-	return result{code: 200, data: out}, err
+
+	out := make([]object, len(records))
+	for i, record := range records {
+		out[i] = object{
+			"id":        record.Id,
+			"email":     record.GetString("email"),
+			"expiresAt": record.GetString("expires_at"),
+		}
+	}
+	return result{code: 200, data: out}, nil
 }
 
 func revoke(a app, e *event, m actor) (result, error) {
-	var key string
-	err := row(a, "UPDATE workspace_invitations SET revoked_at={:t} WHERE workspace_id={:w} AND id={:i} AND accepted_at='' RETURNING id", params{"t": now(), "w": m.ID, "i": e.Request.PathValue("invitation")}, &key)
-	return result{code: 204}, found(err)
+	record, err := a.FindFirstRecordByFilter(
+		"workspace_invitations",
+		"workspace_id={:w} && id={:i} && accepted_at=''",
+		params{"w": m.ID, "i": e.Request.PathValue("invitation")},
+	)
+	if err != nil {
+		return result{}, found(err)
+	}
+	record.Set("revoked_at", now())
+	return result{code: 204}, a.Save(record)
 }
 
 func accept(e *event) error {

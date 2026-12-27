@@ -3,7 +3,7 @@
 
 ## Features
 - [x] Channel Edit & Delete
-- [ ] Message Edit & Delete <- Working
+- [x] Message Edit & Delete
 - [x] Channel Membership
 - [ ] SSE Incremental Message Synchronization (wow a long name)
 - [ ] Private Channels
