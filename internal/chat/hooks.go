@@ -12,6 +12,16 @@ func Hooks(a app) {
 		return e.Next()
 	})
 
+	a.OnRecordEnrich("messages").BindFunc(func(e *core.RecordEnrichEvent) error {
+		if err := e.Next(); err != nil {
+			return err
+		}
+		if e.Record.GetString("deleted_at") != "" {
+			e.Record.Set("content", deletedMessageContent)
+		}
+		return nil
+	})
+
 	a.OnRecordEnrich("workspace_invitations").BindFunc(func(e *core.RecordEnrichEvent) error {
 		err := e.Next()
 		e.Record.Hide("token_hash")

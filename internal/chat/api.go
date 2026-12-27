@@ -103,6 +103,10 @@ func Register(r *router.Router[*event]) {
 	w.POST("/channels/{channel}/messages", scope("messages.send", post))
 	w.PUT("/channels/{channel}/membership", scope("", joinChannel))
 	w.DELETE("/channels/{channel}/membership", scope("", leaveChannel))
+
+	w.PATCH("/channels/{channel}/messages/{message}", scope("messages.send", editMessage))
+	w.DELETE("/channels/{channel}/messages/{message}", scope("", deleteMessage))
+
 }
 
 func verified(e *event) error {
