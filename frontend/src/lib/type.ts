@@ -54,6 +54,8 @@ export interface Message {
 
 	content: string;
 	createdAt: string;
+	deletedAt: string;
+	editedAt: string;
 	sender: Person;
 }
 

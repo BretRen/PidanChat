@@ -30,6 +30,25 @@
 	let historyError = $state('');
 	let sending = $state(false);
 	let loadOlder = $state<() => Promise<void>>();
+	let messageRevision = 0;
+	// hhhh good morning! good night, good bye
+	function handleMessageUpdated(id: string, content: string) {
+		const message = messages.find((item) => item.id === id);
+		if (!message || message.deletedAt || message.content === content) return;
+		messageRevision++;
+		message.content = content;
+		// PATCH returns 204. Use a local timestamp until the server refresh arrives.
+		message.editedAt = new Date().toISOString();
+	}
+
+	function handleMessageDeleted(id: string, deletedAt = new Date().toISOString()) {
+		const message = messages.find((item) => item.id === id);
+		if (!message || message.deletedAt) return;
+		messageRevision++;
+		message.content = 'This message has been deleted.';
+		message.deletedAt = deletedAt;
+	}
+
 	let refreshMessages: (() => void) | undefined;
 
 	// Editing channel metadata must not reset the loaded history or subscription.
@@ -104,6 +123,7 @@
 				return;
 			}
 			refreshing = true;
+			const messagesAtStart = messageRevision;
 			const start = revision;
 			try {
 				let page = await fetchPage();
@@ -114,6 +134,11 @@
 					page = await fetchPage(page[0].id);
 					if (signal.aborted || start !== revision) return;
 					pages.push(page);
+				}
+				// An in-flight history response may predate a successful edit or deletion.
+				if (messagesAtStart !== messageRevision) {
+					queued = true;
+					return;
 				}
 				const incoming = pages.reverse().flat();
 				const overlap = incoming.length
@@ -146,10 +171,19 @@
 		void syncLatest();
 		const sub = pb
 			.collection('messages')
-			.subscribe('*', refresh, {
-				filter: pb.filter('channel_id = {:channelId}', { channelId }),
-				fields: 'id'
-			})
+			.subscribe<{ id: string; deleted_at?: string }>(
+				'*',
+				({ record }) => {
+					if (signal.aborted) return;
+					// A deleted message may be older than the latest history page.
+					if (record.deleted_at) handleMessageDeleted(record.id, record.deleted_at);
+					refresh();
+				},
+				{
+					filter: pb.filter('channel_id = {:channelId}', { channelId }),
+					fields: 'id,deleted_at'
+				}
+			)
 			.then((unsubscribe) => {
 				if (signal.aborted) void unsubscribe();
 				else refresh();
@@ -241,6 +275,8 @@
 		{error}
 		onInvite={canInvite ? () => (inviteOpen = true) : undefined}
 		onSelect={handleSelectChannel}
+		onMessageUpdated={handleMessageUpdated}
+		onMessageDeleted={handleMessageDeleted}
 		onSend={data.workspace.permissions.includes('messages.send') ? handleSendMessage : undefined}
 		{sending}
 		{loadOlder}

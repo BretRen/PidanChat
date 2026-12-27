@@ -23,6 +23,7 @@
 		Pencil,
 		Trash
 	} from '@lucide/svelte';
+	import DeleteMessageModal from './DeleteMessageModal.svelte';
 	import ChannelSettings from './ChannelSettings.svelte';
 	import { pb } from '#lib/pb.ts';
 	import { toast } from '#lib/toast.svelte.ts';
@@ -34,6 +35,8 @@
 		activeChannel?: ChatChannel;
 		messages?: Message[];
 		onSelect: (id: string) => void;
+		onMessageDeleted: (id: string) => void;
+		onMessageUpdated: (id: string, content: string) => void;
 		onInvite?: () => void;
 		onSend?: (event: SubmitEvent & { currentTarget: HTMLFormElement }) => void;
 		sending?: boolean;
@@ -52,6 +55,8 @@
 		activeChannel,
 		messages = [],
 		onSelect,
+		onMessageDeleted,
+		onMessageUpdated,
 		onInvite,
 		onSend,
 		sending = false,
@@ -140,37 +145,76 @@
 	// This file became hugeeeee
 	let updateMessageId = $state('');
 	let updateMessageContent = $state('');
-	let updateMessageDisable = $state(false);
+	let pendingEdit = $state<AbortController>();
+	let deleteId = $state('');
+	const deleteTarget = $derived(
+		deleteId ? messages.find((m) => m.id === deleteId && !m.deletedAt) : undefined
+	);
+	const editingChannelId = $derived(activeChannel?.id);
+
+	$effect(() => {
+		if (!editingChannelId) return;
+		return () => {
+			deleteId = '';
+			pendingEdit?.abort();
+			pendingEdit = undefined;
+			cancelEdit();
+		};
+	});
+
+	function focusEditor(node: HTMLTextAreaElement) {
+		node.focus();
+		node.setSelectionRange(node.value.length, node.value.length);
+	}
+
+	function handleMessageKey(event: KeyboardEvent, submit: () => void, cancel?: () => void) {
+		if (event.isComposing) return;
+		if (event.key === 'Enter' && !event.shiftKey) {
+			event.preventDefault();
+			if (!event.repeat) submit();
+		} else if (event.key === 'Escape' && cancel) {
+			event.preventDefault();
+			cancel();
+		}
+	}
+
+	function cancelEdit() {
+		updateMessageContent = '';
+		updateMessageId = '';
+	}
 
 	async function saveMessage(id: string) {
-		if (!activeChannel || updateMessageDisable) return;
-		updateMessageDisable = true;
+		if (!activeChannel || pendingEdit || id !== updateMessageId) return;
+		const content = updateMessageContent.trim();
+		const controller = new AbortController();
+		pendingEdit = controller;
+		const { signal } = controller;
 		try {
 			const response = await fetch(
-				`/api/v1/workspaces/${workspace.id}/channels/${activeChannel?.id}/messages/${id}`,
+				`/api/v1/workspaces/${workspace.id}/channels/${activeChannel.id}/messages/${id}`,
 				{
 					method: 'PATCH',
+					signal,
 					headers: {
 						Accept: 'application/json',
 						'Content-Type': 'application/json',
 						Authorization: `Bearer ${pb.authStore.token}`
 					},
-					body: JSON.stringify({
-						content: updateMessageContent
-					})
+					body: JSON.stringify({ content })
 				}
 			);
 			if (!response.ok) {
-				toast.error(await apiErrorMessage(response));
+				const reason = await apiErrorMessage(response);
+				if (!signal.aborted) toast.error(reason);
 				return;
 			}
-
-			updateMessageContent = '';
-			updateMessageId = '';
+			if (signal.aborted) return;
+			onMessageUpdated(id, content);
+			cancelEdit();
 		} catch {
-			toast.error('Edit failed');
+			if (!signal.aborted) toast.error('Edit failed');
 		} finally {
-			updateMessageDisable = false;
+			if (pendingEdit === controller) pendingEdit = undefined;
 		}
 	}
 </script>
@@ -351,6 +395,15 @@
 			{/if}
 			{#each messages as message (message.id)}
 				{@const menuId = `message-actions-${message.id}`}
+				<!-- To be honestly, I first time know Svelte have this thing -->
+				{@const canEdit =
+					!message.deletedAt &&
+					message.sender.id === user?.id &&
+					activeChannel?.joined &&
+					workspace.permissions.includes('messages.send')}
+				{@const canDelete =
+					!message.deletedAt &&
+					(message.sender.id === user?.id || workspace.permissions.includes('messages.manage'))}
 				<article
 					class="message-row -mx-2 flex shrink-0 items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-base-300/40 has-[:popover-open]:bg-base-300/40"
 				>
@@ -378,88 +431,126 @@
 							</time>
 						</div>
 
-						{#if updateMessageId === message.id}
+						{#if message.deletedAt}
+							<p class="mt-1 text-sm text-base-content/60 italic">{message.content}</p>
+						{:else if updateMessageId === message.id && canEdit}
+							{@const canSave =
+								!pendingEdit &&
+								!!updateMessageContent.trim() &&
+								updateMessageContent.trim() !== message.content}
 							<div class="mt-2 flex flex-col gap-2">
 								<textarea
-									class="textarea textarea-bordered textarea-sm min-h-20 w-full resize-y"
+									class="textarea-bordered textarea min-h-20 w-full resize-y textarea-sm"
 									bind:value={updateMessageContent}
+									use:focusEditor
+									maxlength="4000"
+									disabled={!!pendingEdit}
+									onkeydown={(event) =>
+										handleMessageKey(
+											event,
+											() => {
+												if (canSave) void saveMessage(message.id);
+											},
+											cancelEdit
+										)}
 									placeholder="Edit message..."
 									aria-label="Edit message"></textarea>
 
-								<div class="flex items-center justify-end gap-2">
+								<div class="flex flex-wrap items-center justify-end gap-2">
+									<span class="mr-auto hidden text-xs text-base-content/60 sm:inline">
+										<!-- Im so kind to give this thing -->
+										Esc to cancel · Enter to save · Shift + Enter for a new line
+									</span>
 									<button
 										type="button"
-										class="btn btn-sm btn-ghost"
-										onclick={() => {
-											updateMessageContent = '';
-											updateMessageId = '';
-										}}
+										class="btn btn-ghost btn-sm"
+										disabled={!!pendingEdit}
+										onclick={cancelEdit}
 									>
 										Cancel
 									</button>
 
 									<button
 										type="button"
-										class="btn btn-sm btn-primary"
-										disabled={!updateMessageContent.trim() ||
-											updateMessageContent === message.content}
+										class="btn btn-primary btn-sm"
+										disabled={!canSave}
 										onclick={() => saveMessage(message.id)}
 									>
-										Save Changes
+										{#if pendingEdit}<span class="loading loading-xs loading-spinner"
+											></span>{/if}Save Changes
 									</button>
 								</div>
 							</div>
 						{:else}
 							<p class="mt-1 leading-relaxed wrap-anywhere whitespace-pre-wrap">
 								{message.content}
+								{#if message.editedAt}
+									<time
+										class="text-xs text-base-content/60"
+										datetime={message.editedAt}
+										title={new Date(message.editedAt).toLocaleString()}
+									>
+										(edited)
+									</time>
+								{/if}
 							</p>
 						{/if}
 					</div>
 
-					<button
-						type="button"
-						class="message-trigger btn btn-square shrink-0 btn-ghost text-base-content/65 btn-sm hover:bg-base-100 hover:text-base-content"
-						style:anchor-name={`--${menuId}`}
-						aria-label={`Message actions for ${message.sender.nickname}`}
-						popovertarget={menuId}
-					>
-						<Ellipsis size={18} />
-					</button>
-					<div
-						id={menuId}
-						style:position-anchor={`--${menuId}`}
-						popover="auto"
-						class="message-actions w-48 rounded-xl border border-base-300 bg-base-100 p-1.5 text-sm font-medium text-base-content shadow-xl"
-					>
+					{#if !message.deletedAt}
 						<button
 							type="button"
+							class="message-trigger btn btn-square shrink-0 btn-ghost text-base-content/65 btn-sm hover:bg-base-100 hover:text-base-content"
+							style:anchor-name={`--${menuId}`}
+							aria-label={`Message actions for ${message.sender.nickname}`}
 							popovertarget={menuId}
-							popovertargetaction="hide"
-							onclick={() => navigator.clipboard.writeText(message.content)}
 						>
-							<Copy size={16} /> Copy message
+							<Ellipsis size={18} />
 						</button>
-						<button
-							type="button"
-							popovertarget={menuId}
-							popovertargetaction="hide"
-							onclick={() => {
-								updateMessageId = message.id;
-								updateMessageContent = message.content;
-							}}
+						<div
+							id={menuId}
+							style:position-anchor={`--${menuId}`}
+							popover="auto"
+							class="message-actions w-48 rounded-xl border border-base-300 bg-base-100 p-1.5 text-sm font-medium text-base-content shadow-xl"
 						>
-							<Pencil size={16} /> Edit message
-						</button>
-						<hr class="mx-2 my-1 border-base-300" />
-						<button
-							type="button"
-							popovertarget={menuId}
-							popovertargetaction="hide"
-							class="text-error"
-						>
-							<Trash size={16} /> Delete message
-						</button>
-					</div>
+							<button
+								type="button"
+								popovertarget={menuId}
+								popovertargetaction="hide"
+								onclick={() => navigator.clipboard.writeText(message.content)}
+							>
+								<Copy size={16} /> Copy message
+							</button>
+							{#if canEdit}
+								<button
+									disabled={!!pendingEdit || updateMessageId === message.id}
+									type="button"
+									popovertarget={menuId}
+									popovertargetaction="hide"
+									onclick={() => {
+										updateMessageId = message.id;
+										updateMessageContent = message.content;
+									}}
+								>
+									<Pencil size={16} /> Edit message
+								</button>
+							{/if}
+
+							{#if canDelete}
+								<hr class="mx-2 my-1 border-base-300" />
+								<button
+									type="button"
+									popovertarget={menuId}
+									popovertargetaction="hide"
+									disabled={!!pendingEdit}
+									onclick={() => (deleteId = message.id)}
+									class="text-error"
+								>
+									<Trash size={16} /> Delete message
+								</button>
+							{/if}
+						</div>
+					{/if}
 				</article>
 			{/each}
 		</div>
@@ -502,6 +593,10 @@
 						<textarea
 							name="content"
 							aria-label="Message"
+							onkeydown={(event) => {
+								const form = event.currentTarget.form;
+								handleMessageKey(event, () => form?.requestSubmit());
+							}}
 							rows="2"
 							required
 							maxlength="4000"
@@ -525,6 +620,19 @@
 		</div>
 	</section>
 </div>
+
+{#if deleteTarget}
+	<DeleteMessageModal
+		message={deleteTarget}
+		workspaceId={workspace.id}
+		onClose={() => (deleteId = '')}
+		onDeleted={(id) => {
+			if (updateMessageId === id) cancelEdit();
+			deleteId = '';
+			onMessageDeleted(id);
+		}}
+	/>
+{/if}
 
 <BrowseChannels
 	open={browsing}
@@ -562,6 +670,7 @@
 	{/key}
 {/if}
 
+<!-- I don't know what it is below so better not change it -->
 <style>
 	@media (hover: hover) and (pointer: fine) {
 		.message-row:not(:hover, :focus-within, :has(:popover-open)) .message-trigger {
