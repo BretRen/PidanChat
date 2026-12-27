@@ -14,6 +14,7 @@
 		onSubmit?: (event: SubmitEvent) => void | Promise<void>;
 		onClose?: () => void;
 		children: Snippet;
+		boxClass?: string;
 	}
 
 	let {
@@ -28,6 +29,7 @@
 		closeOnBackdrop = true,
 		onSubmit,
 		onClose,
+		boxClass = 'w-full max-w-md',
 		children
 	}: Props = $props();
 
@@ -78,7 +80,7 @@
 		}
 	}}
 >
-	<div class="modal-box w-full max-w-md text-left">
+	<div class="modal-box flex flex-col overflow-hidden text-left {boxClass}">
 		<div class="mb-4 flex items-center justify-between gap-2">
 			<h3 class="text-lg font-bold">{title}</h3>
 		</div>
@@ -103,16 +105,18 @@
 		{/if}
 
 		<form
-			class="flex flex-col gap-4"
+			class="flex min-h-0 flex-1 flex-col"
 			onsubmit={async (e) => {
 				e.preventDefault();
 				if (submitting || submitDisabled) return;
 				await onSubmit?.(e);
 			}}
 		>
-			{@render children()}
+			<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
+				{@render children()}
+			</div>
 
-			<div class="modal-action mt-2">
+			<div class="modal-action mt-4 shrink-0 border-t border-base-300 pt-4">
 				<button
 					type="button"
 					class="btn btn-ghost"

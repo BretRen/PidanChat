@@ -302,12 +302,14 @@
 </div>
 
 <WorkspaceSettings bind:this={settings} {workspace} />
-{#if activeChannel && openChannelSetting}
-	<ChannelSettings
-		channel={activeChannel}
-		workspaceId={workspace.id}
-		token={pb.authStore.token}
-		open={openChannelSetting}
-		onClose={() => (openChannelSetting = false)}
-	/>
+{#if activeChannel}
+	{#key activeChannel.id}
+		<ChannelSettings
+			channel={activeChannel}
+			workspaceId={workspace.id}
+			token={pb.authStore.token}
+			open={openChannelSetting}
+			onClose={() => (openChannelSetting = false)}
+		/>
+	{/key}
 {/if}

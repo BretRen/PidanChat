@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 type channel struct {
@@ -177,4 +179,42 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 			Private:     record.GetBool("is_private"),
 		},
 	}, nil
+}
+
+func deleteChannel(a app, e *event, m actor) (result, error) {
+	c := e.Request.PathValue("channel")
+
+	record, err := a.FindFirstRecordByFilter(
+		"channels",
+		"id={:c} && workspace_id={:w} && is_private=false",
+		params{
+			"c": c,
+			"w": m.ID,
+		},
+	)
+	if err != nil {
+		return result{}, found(err)
+	}
+
+	count, err := a.CountRecords(
+		"channels",
+		dbx.HashExp{
+			"workspace_id": m.ID,
+			"is_private":   false,
+		},
+	)
+
+	if err != nil {
+		return result{}, err
+	}
+
+	if count <= 1 {
+		return result{}, fail(400, "You cannot delete the last public channel.")
+	}
+
+	if err = a.Delete(record); err != nil {
+		return result{}, err
+	}
+
+	return result{code: 204}, nil
 }

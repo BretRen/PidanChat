@@ -2,6 +2,7 @@ package chat
 
 import (
 	"encoding/json"
+	"net/http"
 	"regexp"
 	"slices"
 	"strings"
@@ -94,37 +95,56 @@ type result struct {
 }
 type action func(app, *event, actor) (result, error)
 
+// TODO: Handling Consistency for GET Requests
+
 // Authorize against the same SQLite snapshot used for the mutation.
 // Send responses and notifications only after the transaction commits.
 func scope(key string, fn action) func(*event) error {
 	return func(e *event) error {
-		if e.Request.Method != "GET" && !e.Auth.Verified() {
+		readOnly := e.Request.Method == http.MethodGet
+
+		if !readOnly && !e.Auth.Verified() {
 			return fail(403, "Verify your email first")
 		}
+
 		var res result
-		err := e.App.RunInTransaction(func(tx app) error {
-			m, err := resolve(tx, e.Request.PathValue("ws"), e.Auth.Id)
+
+		run := func(a app) error {
+			m, err := resolve(a, e.Request.PathValue("ws"), e.Auth.Id)
 			if err != nil {
 				return err
 			}
+
 			if !m.can(key) {
 				if key == ownerOnly || key == "workspace.update" {
 					return missing()
 				}
 				return fail(403, "Access denied")
 			}
-			res, err = fn(tx, e, m)
+
+			res, err = fn(a, e, m)
 			return err
-		})
+		}
+
+		var err error
+
+		// Only non-get will open a transaction
+		if readOnly {
+			err = run(e.App)
+		} else {
+			err = e.App.RunInTransaction(run)
+		}
+
 		if err != nil {
 			return err
 		}
+
 		if res.code == 204 {
 			return e.NoContent(204)
 		}
+
 		return ok(e, res.code, res.data)
 	}
-
 }
 
 // List all workspace 'I' have
