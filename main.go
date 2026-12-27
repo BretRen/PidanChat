@@ -19,7 +19,9 @@ var web embed.FS
 
 func main() {
 	app := pocketbase.NewWithConfig(pocketbase.Config{DefaultDataDir: "pidan_data"})
-	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Automigrate: false})
+	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{
+		Automigrate: app.IsDev(),
+	})
 	chat.Hooks(app)
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		dist, err := fs.Sub(web, "frontend/build")
