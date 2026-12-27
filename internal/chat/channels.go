@@ -1,11 +1,13 @@
 package chat
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
-
-	"ganigeorgiev.com/pocketbase/dbx"
 )
+
+const defaultChannelName = "general"
 
 type channel struct {
 	ID          string  `json:"id" db:"id"`
@@ -14,12 +16,31 @@ type channel struct {
 	Description *string `json:"description" db:"description"`
 	Created     string  `json:"createdAt" db:"created_at"`
 	Private     bool    `json:"isPrivate" db:"is_private"`
+	Joined      bool    `json:"joined" db:"joined"`
 }
 
-func channels(a app, _ *event, m actor) (result, error) {
+func channels(a app, e *event, m actor) (result, error) {
 	out := []channel{}
-	err := a.DB().NewQuery("SELECT id,name,workspace_id,description,created_at,is_private FROM channels WHERE workspace_id={:w} AND is_private=0 ORDER BY created_at,id").Bind(params{"w": m.ID}).All(&out)
+	err := a.DB().NewQuery(`
+		SELECT c.id, c.name, c.workspace_id, c.description, c.created_at, c.is_private,
+		       EXISTS (
+		           SELECT 1 FROM channel_members cm
+		           WHERE cm.channel_id = c.id AND cm.user_id = {:u}
+		       ) AS joined
+		FROM channels c
+		WHERE c.workspace_id = {:w} AND c.is_private = 0
+		ORDER BY c.created_at, c.id
+	`).Bind(params{"w": m.ID, "u": e.Auth.Id}).All(&out)
 	return result{code: 200, data: out}, err
+}
+
+func addChannelMember(a app, channelID, userID string) error {
+	_, err := createRecord(a, "channel_members", object{
+		"channel_id": channelID,
+		"user_id":    userID,
+		"joined_at":  now(),
+	})
+	return err
 }
 
 func newChannel(a app, e *event, m actor) (result, error) {
@@ -38,7 +59,11 @@ func newChannel(a app, e *event, m actor) (result, error) {
 		}
 		return result{}, err
 	}
-	return result{code: 201, data: channel{ID: r.Id, Name: name, Workspace: m.ID, Created: r.GetString("created_at")}}, nil
+	if err := addChannelMember(a, r.Id, e.Auth.Id); err != nil {
+		return result{}, err
+	}
+
+	return result{code: 201, data: channel{ID: r.Id, Name: name, Workspace: m.ID, Created: r.GetString("created_at"), Joined: true}}, nil
 }
 
 func publicChannel(a app, ws, c string) error {
@@ -81,6 +106,10 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 			return result{}, fail(422, "Invalid channel name")
 		}
 
+		if record.GetString("name") == defaultChannelName {
+			return result{}, fail(422, "You cannot change the name of the default channel.")
+		}
+
 		record.Set("name", name)
 	}
 
@@ -102,19 +131,7 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 		return result{}, fmt.Errorf("update channel %s: %w", c, err)
 	}
 
-	description := record.GetString("description")
-
-	return result{
-		code: 200,
-		data: channel{
-			ID:          record.Id,
-			Name:        record.GetString("name"),
-			Workspace:   m.ID,
-			Description: &description,
-			Created:     record.GetString("created_at"),
-			Private:     record.GetBool("is_private"),
-		},
-	}, nil
+	return result{code: 204}, nil
 }
 
 func deleteChannel(a app, e *event, m actor) (result, error) {
@@ -128,24 +145,13 @@ func deleteChannel(a app, e *event, m actor) (result, error) {
 			"w": m.ID,
 		},
 	)
+
 	if err != nil {
 		return result{}, found(err)
 	}
 
-	count, err := a.CountRecords(
-		"channels",
-		dbx.HashExp{
-			"workspace_id": m.ID,
-			"is_private":   false,
-		},
-	)
-
-	if err != nil {
-		return result{}, err
-	}
-
-	if count <= 1 {
-		return result{}, fail(400, "You cannot delete the last public channel.")
+	if record.GetString("name") == defaultChannelName {
+		return result{}, fail(422, "You cannot delete the default channel.")
 	}
 
 	if err = a.Delete(record); err != nil {
@@ -153,4 +159,34 @@ func deleteChannel(a app, e *event, m actor) (result, error) {
 	}
 
 	return result{code: 204}, nil
+}
+
+func joinChannel(a app, e *event, m actor) (result, error) {
+	c := e.Request.PathValue("channel")
+	if err := publicChannel(a, m.ID, c); err != nil {
+		return result{}, err
+	}
+
+	if err := addChannelMember(a, c, e.Auth.Id); err != nil && !uniqueConflict(err) {
+		return result{}, err
+	}
+
+	return result{code: 204}, nil
+}
+
+func leaveChannel(a app, e *event, m actor) (result, error) {
+	c := e.Request.PathValue("channel")
+	if err := publicChannel(a, m.ID, c); err != nil {
+		return result{}, err
+	}
+
+	r, err := a.FindFirstRecordByFilter("channel_members", "channel_id={:c} && user_id={:u}", params{"c": c, "u": e.Auth.Id})
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return result{code: 204}, nil
+		}
+		return result{}, err
+	}
+	return result{code: 204}, a.Delete(r)
 }

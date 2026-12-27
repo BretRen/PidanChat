@@ -3,6 +3,8 @@ package chat
 import (
 	"slices"
 	"strings"
+
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 type message struct {
@@ -51,6 +53,23 @@ func post(a app, e *event, m actor) (result, error) {
 	if err := publicChannel(a, m.ID, c); err != nil {
 		return result{}, err
 	}
+
+	count, err := a.CountRecords(
+		"channel_members",
+		dbx.HashExp{
+			"channel_id": c,
+			"user_id":    e.Auth.Id,
+		},
+	)
+
+	if err != nil {
+		return result{}, err
+	}
+
+	if count == 0 {
+		return result{}, fail(403, "You have not joined the channel yet.")
+	}
+
 	var b struct{ Content string }
 	if err := body(e, &b); err != nil {
 		return result{}, err

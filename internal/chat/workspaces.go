@@ -195,8 +195,13 @@ func create(e *event) error {
 				return err
 			}
 		}
-		_, err = createRecord(tx, "channels", object{"workspace_id": ws, "name": "general", "created_by_id": e.Auth.Id})
-		return err
+
+		c, err := createRecord(tx, "channels", object{"workspace_id": ws, "name": defaultChannelName, "created_by_id": e.Auth.Id})
+		if err != nil {
+			return err
+		}
+
+		return addChannelMember(tx, c.Id, e.Auth.Id)
 	})
 	if err != nil {
 		return err

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -72,6 +73,7 @@ func revoke(a app, e *event, m actor) (result, error) {
 }
 
 func accept(e *event) error {
+	// ok, alright I freaking confuse, my brain dead, R.I.P myself
 	var ws string
 	invalid := fail(400, "Invalid or expired invitation")
 	err := e.App.RunInTransaction(func(tx app) error {
@@ -131,6 +133,23 @@ func accept(e *event) error {
 		default:
 			return invalid
 		}
+
+		channel, err := tx.FindFirstRecordByFilter(
+			"channels",
+			"name={:c} && workspace_id={:w} && is_private=false",
+			params{
+				"c": defaultChannelName,
+				"w": ws,
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("find default channel: %w", err)
+		}
+
+		if err := addChannelMember(tx, channel.Id, e.Auth.Id); err != nil {
+			return err
+		}
+
 		var role string
 		if err := row(tx, "SELECT id FROM workspace_roles WHERE workspace_id={:w} AND is_system=1 AND key='member'", p, &role); err != nil {
 			return err
