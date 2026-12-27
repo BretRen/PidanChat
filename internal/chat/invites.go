@@ -34,7 +34,7 @@ func invite(a app, e *event, m actor) (result, error) {
 	}
 	var count int
 	t := time.Now().UTC()
-	if err = row(a, "SELECT count(*) FROM workspace_invitations WHERE created_by={:m} AND created_at>{:since}", params{"m": m.Member, "since": t.Add(-time.Minute).Format(types.DefaultDateLayout)}, &count); err != nil {
+	if err = row(a, "SELECT count(*) FROM workspace_invitations WHERE created_by={:m} AND created_at>{:since}", params{"m": m.Membership.ID, "since": t.Add(-time.Minute).Format(types.DefaultDateLayout)}, &count); err != nil {
 		return result{}, err
 	}
 	if count >= 10 {
@@ -47,7 +47,7 @@ func invite(a app, e *event, m actor) (result, error) {
 	}
 	token := base64.RawURLEncoding.EncodeToString(secret[:])
 	expires := t.Add(7 * 24 * time.Hour).Format(types.DefaultDateLayout)
-	r, err := createRecord(a, "workspace_invitations", object{"workspace_id": m.ID, "created_by": m.Member, "email": email, "token_hash": digest(token), "expires_at": expires})
+	r, err := createRecord(a, "workspace_invitations", object{"workspace_id": m.Workspace.ID, "created_by": m.Membership.ID, "email": email, "token_hash": digest(token), "expires_at": expires})
 	if err != nil {
 		return result{}, err
 	}
@@ -61,7 +61,7 @@ func pending(a app, _ *event, m actor) (result, error) {
 		"workspace_invitations",
 		"workspace_id={:w} && accepted_at='' && revoked_at='' && expires_at>{:t}",
 		"-created_at", 100, 0,
-		params{"w": m.ID, "t": now()},
+		params{"w": m.Workspace.ID, "t": now()},
 	)
 	if err != nil {
 		return result{}, err
@@ -82,7 +82,7 @@ func revoke(a app, e *event, m actor) (result, error) {
 	record, err := a.FindFirstRecordByFilter(
 		"workspace_invitations",
 		"workspace_id={:w} && id={:i} && accepted_at=''",
-		params{"w": m.ID, "i": e.Request.PathValue("invitation")},
+		params{"w": m.Workspace.ID, "i": e.Request.PathValue("invitation")},
 	)
 	if err != nil {
 		return result{}, found(err)

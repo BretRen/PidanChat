@@ -32,11 +32,11 @@ func (msg *message) present() {
 
 func history(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.ID, c); err != nil {
+	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
 		return result{}, err
 	}
 	out := []message{}
-	p := params{"c": c, "w": m.ID}
+	p := params{"c": c, "w": m.Workspace.ID}
 	q := `SELECT x.id,x.channel_id,x.content,x.created_at,x.edited_at,x.deleted_at,x.sender_id,u.name FROM messages x JOIN users u ON u.id=x.sender_id
  JOIN channels c ON c.id=x.channel_id WHERE c.workspace_id={:w} AND c.id={:c} AND c.is_private=0 AND x.topic_id=''`
 	if raw := e.Request.URL.Query().Get("before"); raw != "" {
@@ -91,7 +91,7 @@ func findMessage(a app, workspaceID, channelID, messageID string) (*core.Record,
 
 func post(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.ID, c); err != nil {
+	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
 		return result{}, err
 	}
 
@@ -118,7 +118,7 @@ func post(a app, e *event, m actor) (result, error) {
 
 func editMessage(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	r, err := findMessage(a, m.ID, c, e.Request.PathValue("message"))
+	r, err := findMessage(a, m.Workspace.ID, c, e.Request.PathValue("message"))
 	if err != nil {
 		return result{}, err
 	}
@@ -148,7 +148,7 @@ func editMessage(a app, e *event, m actor) (result, error) {
 
 func deleteMessage(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	r, err := findMessage(a, m.ID, c, e.Request.PathValue("message"))
+	r, err := findMessage(a, m.Workspace.ID, c, e.Request.PathValue("message"))
 	if err != nil {
 		return result{}, err
 	}

@@ -13,39 +13,51 @@ const ownerOnly = "@owner"
 var grants = []string{"workspace.update", "members.invite", "members.remove", "channels.manage", "messages.send", "messages.manage"}
 var slugPattern = regexp.MustCompile("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 
-type actor struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Slug        string   `json:"slug"`
-	Owner       string   `json:"ownerId"`
-	Created     string   `json:"createdAt"`
-	Member      string   `json:"membershipId"`
+type workspace struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Slug      string `json:"slug"`
+	OwnerID   string `json:"ownerId"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type membership struct {
+	ID          string   `json:"membershipId"`
+	UserID      string   `json:"-"`
 	Role        string   `json:"role"`
 	Permissions []string `json:"permissions"`
 }
 
-func (m actor) can(key string) bool {
-	//return key == "" || m.Role == "owner" || key != ownerOnly && slices.Contains(m.Permissions, key)
-	// Well it so short! I think the below is better
-	if key == "" {
-		return true
-	}
-
-	if m.Role == "owner" {
-		return true
-	}
-
-	if key == ownerOnly {
-		return false
-	}
-
-	return slices.Contains(m.Permissions, key)
+type actor struct {
+	Workspace  workspace
+	Membership membership
 }
 
-// Well, to be honestly I don't even know how it work
-// A role name never establishes ownership. Aggregate all active grants in one query.
-const membershipQuery = `SELECT w.id,w.name,w.slug,w.owner_id,w.created_at,m.id AS membership,
- CASE WHEN w.owner_id=m.user_id THEN 'owner' WHEN max(r.is_system AND r.key='admin') THEN 'admin' ELSE 'member' END AS label,
+// Keep the workspace API flat while the two IDs remain distinct in Go.
+type workspaceResponse struct {
+	workspace
+	membership
+}
+
+func (m actor) response() workspaceResponse {
+	return workspaceResponse{workspace: m.Workspace, membership: m.Membership}
+}
+
+func (m actor) isOwner() bool {
+	return m.Membership.UserID != "" && m.Membership.UserID == m.Workspace.OwnerID
+}
+
+func (m actor) can(key string) bool {
+	if key == "" || m.isOwner() {
+		return true
+	}
+	return key != ownerOnly && slices.Contains(m.Membership.Permissions, key)
+}
+
+// Aggregate active role grants in one query. Only the workspace owner ID establishes ownership.
+const membershipQuery = `SELECT w.id,w.name,w.slug,w.owner_id,w.created_at,
+ m.id AS membership_id,m.user_id,
+ CASE WHEN max(r.is_system AND r.key='admin') THEN 'admin' ELSE 'member' END AS label,
  json_group_array(distinct j.value) FILTER (WHERE j.value IS NOT NULL) AS grants
  FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
  LEFT JOIN workspace_member_roles p ON p.membership_id=m.id AND p.workspace_id=w.id
@@ -53,33 +65,37 @@ const membershipQuery = `SELECT w.id,w.name,w.slug,w.owner_id,w.created_at,m.id 
  LEFT JOIN json_each(r.permissions) j ON true
  WHERE m.user_id={:u} AND m.status=1`
 
-type membership struct {
-	ID      string `db:"id"`
-	Name    string `db:"name"`
-	Slug    string `db:"slug"`
-	Owner   string `db:"owner_id"`
-	Created string `db:"created_at"`
-	Member  string `db:"membership"`
-	Role    string `db:"label"`
-	Raw     string `db:"grants"`
+type membershipRow struct {
+	WorkspaceID  string `db:"id"`
+	Name         string `db:"name"`
+	Slug         string `db:"slug"`
+	OwnerID      string `db:"owner_id"`
+	CreatedAt    string `db:"created_at"`
+	MembershipID string `db:"membership_id"`
+	UserID       string `db:"user_id"`
+	Role         string `db:"label"`
+	Raw          string `db:"grants"`
 }
 
-func (r membership) actor() (actor, error) {
-	// Transfer to `actor`
-	m := actor{ID: r.ID, Name: r.Name, Slug: r.Slug, Owner: r.Owner, Created: r.Created, Member: r.Member, Role: r.Role}
-
-	// Owner
-	if m.Role == "owner" {
-		m.Permissions = grants
+func (r membershipRow) actor() (actor, error) {
+	m := actor{
+		Workspace: workspace{
+			ID: r.WorkspaceID, Name: r.Name, Slug: r.Slug,
+			OwnerID: r.OwnerID, CreatedAt: r.CreatedAt,
+		},
+		Membership: membership{ID: r.MembershipID, UserID: r.UserID, Role: r.Role},
+	}
+	if m.isOwner() {
+		m.Membership.Role = "owner"
+		m.Membership.Permissions = grants
 		return m, nil
 	}
-	err := json.Unmarshal([]byte(r.Raw), &m.Permissions)
+	err := json.Unmarshal([]byte(r.Raw), &m.Membership.Permissions)
 	return m, err
 }
 
-// What is the identity of user in workspace <ws> and what permissions does it have?
 func resolve(a app, ws, user string) (actor, error) {
-	var r membership
+	var r membershipRow
 	err := a.DB().NewQuery(membershipQuery + " AND w.id={:w} GROUP BY m.id").Bind(params{"w": ws, "u": user}).One(&r)
 	if err != nil {
 		return actor{}, found(err)
@@ -87,8 +103,6 @@ func resolve(a app, ws, user string) (actor, error) {
 	return r.actor()
 }
 
-// code = 67
-// ----
 type result struct {
 	code int
 	data any
@@ -149,18 +163,18 @@ func scope(key string, fn action) func(*event) error {
 
 // List all workspace 'I' have
 func list(e *event) error {
-	var rows []membership
+	var rows []membershipRow
 	err := e.App.DB().NewQuery(membershipQuery + " GROUP BY m.id ORDER BY m.joined_at DESC").Bind(params{"u": e.Auth.Id}).All(&rows)
 	if err != nil {
 		return err
 	}
-	out := []actor{}
+	out := make([]workspaceResponse, 0, len(rows))
 	for _, r := range rows {
 		m, err := r.actor()
 		if err != nil {
 			return err
 		}
-		out = append(out, m)
+		out = append(out, m.response())
 	}
 	return ok(e, 200, out)
 }
@@ -210,11 +224,13 @@ func create(e *event) error {
 	if err != nil {
 		return err
 	}
-	return ok(e, 201, m)
+	return ok(e, 201, m.response())
 }
 
 // Show workspace by using actor
-func show(_ app, _ *event, m actor) (result, error) { return result{code: 200, data: m}, nil }
+func show(_ app, _ *event, m actor) (result, error) {
+	return result{code: 200, data: m.response()}, nil
+}
 
 // Rename workspace by using actor
 func rename(a app, e *event, m actor) (result, error) {
@@ -222,23 +238,45 @@ func rename(a app, e *event, m actor) (result, error) {
 	if err := body(e, &b); err != nil {
 		return result{}, err
 	}
-	m.Name = strings.TrimSpace(b.Name)
-	if !valid(m.Name, 3, 50) {
+	m.Workspace.Name = strings.TrimSpace(b.Name)
+	if !valid(m.Workspace.Name, 3, 50) {
 		return result{}, fail(422, "Name must have 3 to 50 characters")
 	}
-	record, err := a.FindRecordById("workspaces", m.ID)
+	record, err := a.FindRecordById("workspaces", m.Workspace.ID)
 	if err != nil {
 		return result{}, found(err)
 	}
-	record.Set("name", m.Name)
-	return result{code: 200, data: m}, a.Save(record)
+	record.Set("name", m.Workspace.Name)
+	return result{code: 200, data: m.response()}, a.Save(record)
 }
 
 // Delete workspace by using actor
 func destroy(a app, _ *event, m actor) (result, error) {
-	r, err := a.FindFirstRecordByFilter("workspaces", "id={:w} && owner_id={:u}", params{"w": m.ID, "u": m.Owner})
+	r, err := a.FindFirstRecordByFilter("workspaces", "id={:w} && owner_id={:u}", params{"w": m.Workspace.ID, "u": m.Workspace.OwnerID})
 	if err != nil {
 		return result{}, found(err)
 	}
 	return result{code: 204}, a.Delete(r)
+}
+
+func leaveWorkspace(a app, e *event, m actor) (result, error) {
+	if m.isOwner() {
+		return result{}, fail(
+			403,
+			"You must transfer ownership before leaving the workspace.",
+		)
+	}
+
+	if err := deactivateMember(
+		a,
+		m.Workspace.ID,
+		m.Membership.ID,
+		m.Membership.UserID,
+		e.Auth.Email(),
+		3,
+	); err != nil {
+		return result{}, err
+	}
+
+	return result{code: 204}, nil
 }

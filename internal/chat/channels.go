@@ -32,7 +32,7 @@ func listChannels(a app, e *event, m actor) (result, error) {
 		FROM channels c
 		WHERE c.workspace_id = {:w} AND c.is_private = 0
 		ORDER BY c.created_at, c.id
-	`).Bind(params{"w": m.ID, "u": e.Auth.Id}).All(&out)
+	`).Bind(params{"w": m.Workspace.ID, "u": e.Auth.Id}).All(&out)
 	return result{code: 200, data: out}, err
 }
 
@@ -54,7 +54,7 @@ func newChannel(a app, e *event, m actor) (result, error) {
 	if !valid(name, 1, 80) {
 		return result{}, fail(422, "Invalid channel name")
 	}
-	r, err := createRecord(a, "channels", object{"name": name, "workspace_id": m.ID, "created_by_id": e.Auth.Id})
+	r, err := createRecord(a, "channels", object{"name": name, "workspace_id": m.Workspace.ID, "created_by_id": e.Auth.Id})
 	if err != nil {
 		if uniqueConflict(err) {
 			return result{}, fail(409, "Channel already exists")
@@ -65,7 +65,7 @@ func newChannel(a app, e *event, m actor) (result, error) {
 		return result{}, err
 	}
 
-	return result{code: 201, data: channel{ID: r.Id, Name: name, Workspace: m.ID, Created: r.GetString("created_at"), Joined: true}}, nil
+	return result{code: 201, data: channel{ID: r.Id, Name: name, Workspace: m.Workspace.ID, Created: r.GetString("created_at"), Joined: true}}, nil
 }
 
 func publicChannel(a app, workspaceID, channelID string) (*core.Record, error) {
@@ -85,7 +85,7 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 
 	c := e.Request.PathValue("channel")
 
-	record, err := publicChannel(a, m.ID, c)
+	record, err := publicChannel(a, m.Workspace.ID, c)
 	if err != nil {
 		return result{}, err
 	}
@@ -136,7 +136,7 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 func deleteChannel(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
 
-	record, err := publicChannel(a, m.ID, c)
+	record, err := publicChannel(a, m.Workspace.ID, c)
 	if err != nil {
 		return result{}, err
 	}
@@ -154,7 +154,7 @@ func deleteChannel(a app, e *event, m actor) (result, error) {
 
 func joinChannel(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.ID, c); err != nil {
+	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
 		return result{}, err
 	}
 
@@ -167,7 +167,7 @@ func joinChannel(a app, e *event, m actor) (result, error) {
 
 func leaveChannel(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.ID, c); err != nil {
+	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
 		return result{}, err
 	}
 

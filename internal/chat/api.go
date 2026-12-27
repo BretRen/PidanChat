@@ -108,6 +108,7 @@ func Register(r *router.Router[*event]) {
 	// Workspace members
 	members := w.Group("/members")
 	members.GET("", scope("", listMembers))
+	members.DELETE("/me", scope("", leaveWorkspace))
 
 	member := members.Group("/{member}")
 	member.DELETE("", scope("members.remove", remove))
