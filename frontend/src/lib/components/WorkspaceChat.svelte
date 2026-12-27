@@ -13,9 +13,19 @@
 	import BrowseChannels from './BrowseChannels.svelte';
 	import { invalidate } from '$app/navigation';
 	import { apiErrorMessage } from '#lib/errors.ts';
-	import { ChevronDown, Settings, Compass, Plus } from '@lucide/svelte';
+	import {
+		ChevronDown,
+		Settings,
+		Compass,
+		Plus,
+		Ellipsis,
+		Copy,
+		Pencil,
+		Trash
+	} from '@lucide/svelte';
 	import ChannelSettings from './ChannelSettings.svelte';
 	import { pb } from '#lib/pb.ts';
+	import { toast } from '#lib/toast.svelte.ts';
 
 	interface Props {
 		workspace: Workspace;
@@ -124,6 +134,43 @@
 			membershipError = 'Could not update channel membership. Please try again.';
 		} finally {
 			pendingId = '';
+		}
+	}
+
+	// This file became hugeeeee
+	let updateMessageId = $state('');
+	let updateMessageContent = $state('');
+	let updateMessageDisable = $state(false);
+
+	async function saveMessage(id: string) {
+		if (!activeChannel || updateMessageDisable) return;
+		updateMessageDisable = true;
+		try {
+			const response = await fetch(
+				`/api/v1/workspaces/${workspace.id}/channels/${activeChannel?.id}/messages/${id}`,
+				{
+					method: 'PATCH',
+					headers: {
+						Accept: 'application/json',
+						'Content-Type': 'application/json',
+						Authorization: `Bearer ${pb.authStore.token}`
+					},
+					body: JSON.stringify({
+						content: updateMessageContent
+					})
+				}
+			);
+			if (!response.ok) {
+				toast.error(await apiErrorMessage(response));
+				return;
+			}
+
+			updateMessageContent = '';
+			updateMessageId = '';
+		} catch {
+			toast.error('Edit failed');
+		} finally {
+			updateMessageDisable = false;
 		}
 	}
 </script>
@@ -303,8 +350,9 @@
 				</div>
 			{/if}
 			{#each messages as message (message.id)}
+				{@const menuId = `message-actions-${message.id}`}
 				<article
-					class="-mx-2 flex shrink-0 items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-base-300/40"
+					class="message-row -mx-2 flex shrink-0 items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-base-300/40 has-[:popover-open]:bg-base-300/40"
 				>
 					<Avatar
 						id={message.sender.id}
@@ -312,9 +360,12 @@
 						initials={message.sender.initials[0]}
 						round="rounded-xl"
 					/>
-					<div class="min-w-0">
+
+					<div class="min-w-0 flex-1">
 						<div class="flex flex-wrap items-baseline gap-x-2">
-							<strong class="text-sm wrap-anywhere">{message.sender.nickname}</strong>
+							<strong class="text-sm wrap-anywhere">
+								{message.sender.nickname}
+							</strong>
 							<time
 								class="text-xs text-base-content/60"
 								datetime={message.createdAt}
@@ -326,7 +377,88 @@
 								})}
 							</time>
 						</div>
-						<p class="mt-1 leading-relaxed wrap-anywhere whitespace-pre-wrap">{message.content}</p>
+
+						{#if updateMessageId === message.id}
+							<div class="mt-2 flex flex-col gap-2">
+								<textarea
+									class="textarea textarea-bordered textarea-sm min-h-20 w-full resize-y"
+									bind:value={updateMessageContent}
+									placeholder="Edit message..."
+									aria-label="Edit message"></textarea>
+
+								<div class="flex items-center justify-end gap-2">
+									<button
+										type="button"
+										class="btn btn-sm btn-ghost"
+										onclick={() => {
+											updateMessageContent = '';
+											updateMessageId = '';
+										}}
+									>
+										Cancel
+									</button>
+
+									<button
+										type="button"
+										class="btn btn-sm btn-primary"
+										disabled={!updateMessageContent.trim() ||
+											updateMessageContent === message.content}
+										onclick={() => saveMessage(message.id)}
+									>
+										Save Changes
+									</button>
+								</div>
+							</div>
+						{:else}
+							<p class="mt-1 leading-relaxed wrap-anywhere whitespace-pre-wrap">
+								{message.content}
+							</p>
+						{/if}
+					</div>
+
+					<button
+						type="button"
+						class="message-trigger btn btn-square shrink-0 btn-ghost text-base-content/65 btn-sm hover:bg-base-100 hover:text-base-content"
+						style:anchor-name={`--${menuId}`}
+						aria-label={`Message actions for ${message.sender.nickname}`}
+						popovertarget={menuId}
+					>
+						<Ellipsis size={18} />
+					</button>
+					<div
+						id={menuId}
+						style:position-anchor={`--${menuId}`}
+						popover="auto"
+						class="message-actions w-48 rounded-xl border border-base-300 bg-base-100 p-1.5 text-sm font-medium text-base-content shadow-xl"
+					>
+						<button
+							type="button"
+							popovertarget={menuId}
+							popovertargetaction="hide"
+							onclick={() => navigator.clipboard.writeText(message.content)}
+						>
+							<Copy size={16} /> Copy message
+						</button>
+						<button
+							type="button"
+							popovertarget={menuId}
+							popovertargetaction="hide"
+							onclick={() => {
+								updateMessageId = message.id;
+								updateMessageContent = message.content;
+							}}
+						>
+							<Pencil size={16} /> Edit message
+						</button>
+						<hr class="mx-2 my-1 border-base-300" />
+						<button
+							type="button"
+							popovertarget={menuId}
+							popovertargetaction="hide"
+							class="text-error"
+						>
+							<Trash size={16} /> Delete message
+						</button>
 					</div>
 				</article>
 			{/each}
@@ -429,3 +561,47 @@
 		/>
 	{/key}
 {/if}
+
+<style>
+	@media (hover: hover) and (pointer: fine) {
+		.message-row:not(:hover, :focus-within, :has(:popover-open)) .message-trigger {
+			opacity: 0;
+		}
+	}
+	.message-row:has(:popover-open) .message-trigger {
+		background: var(--color-base-100);
+		color: var(--color-primary);
+	}
+	.message-actions {
+		max-width: calc(100vw - 1rem);
+		max-height: calc(100dvh - 1rem);
+		overflow-y: auto;
+	}
+	@supports (top: anchor(bottom)) and (position-try-fallbacks: flip-block) {
+		.message-actions {
+			position: fixed;
+			inset: auto;
+			top: anchor(bottom);
+			right: anchor(right);
+			margin: 0.25rem 0;
+			position-try-fallbacks: flip-block;
+			position-visibility: anchors-visible;
+		}
+	}
+	.message-actions button {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		width: 100%;
+		min-height: 2.5rem;
+		padding: 0.5rem 0.75rem;
+		border-radius: 0.5rem;
+		cursor: pointer;
+	}
+	.message-actions button:is(:hover, :focus-visible) {
+		background: var(--color-base-200);
+	}
+	.message-actions button.text-error:is(:hover, :focus-visible) {
+		background: color-mix(in srgb, var(--color-error) 10%, transparent);
+	}
+</style>
