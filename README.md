@@ -94,4 +94,7 @@ Terringgg! This project is the submission for weeks 9 and 10 of Terra YSWS.
 - Commits: https://git.pidanbret.com/pidanchat/pidanchat/commits?rev=refs%2Ftags%2Fv0.1.4
 
 ### Week 10
-Not yet
+- Demo: https://pidanchat-week10.pidanbret.com
+- Release: https://git.pidanbret.com/pidanchat/pidanchat/releases?expr=tag%3D%22v1.0.0-dev.10%22
+- README: https://git.pidanbret.com/pidanchat/pidanchat?rev=refs%2Ftags%2Fv1.0.0-dev.10#README.md
+- Commits: https://git.pidanbret.com/pidanchat/pidanchat/commits?rev=refs%2Ftags%2Fv1.0.0-dev.10
