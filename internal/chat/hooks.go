@@ -19,6 +19,20 @@ func Hooks(a app) {
 		if e.Record.GetString("deleted_at") != "" {
 			e.Record.Set("content", deletedMessageContent)
 		}
+
+		senderId := e.Record.GetString("sender_id")
+		// TODO: Optimize performance
+		sender, err := e.App.FindRecordById("users", senderId)
+		if err != nil {
+			return err
+		}
+		name := sender.GetString("name")
+		e.Record.WithCustomData(true)
+		e.Record.Set("sender", object{
+			"id":       sender.Id,
+			"nickname": name,
+			"initials": initials(name),
+		})
 		return nil
 	})
 

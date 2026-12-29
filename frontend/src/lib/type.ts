@@ -85,3 +85,13 @@ export type permissions = [
 	'messages.send',
 	'messages.manage'
 ];
+
+export interface RealtimeMessage {
+	id: string;
+	channel_id: string;
+	content: string;
+	created_at: string;
+	edited_at: string;
+	deleted_at: string;
+	sender: Message['sender'];
+}

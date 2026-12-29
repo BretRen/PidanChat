@@ -4,7 +4,7 @@
 	import WorkspaceInvite from '#lib/components/WorkspaceInvite.svelte';
 	import WorkspaceChat from '#lib/components/WorkspaceChat.svelte';
 	import { apiErrorMessage } from '#lib/errors.ts';
-	import type { ApiResponse, Message } from '#lib/type.ts';
+	import type { ApiResponse, Message, RealtimeMessage } from '#lib/type.ts';
 	import type { PageProps } from './$types';
 
 	import { pb } from '#lib/pb.ts';
@@ -74,6 +74,8 @@
 		let refreshing = false;
 		let queued = false;
 		let revision = 0;
+		// Only completed history requests establish a gap-free position for this channel.
+		let syncedThrough: Pick<Message, 'createdAt' | 'id'> | undefined;
 
 		async function fetchPage(before?: string) {
 			const res = await fetch(before ? url + '?before=' + encodeURIComponent(before) : url, {
@@ -83,6 +85,7 @@
 			if (!res.ok) {
 				if (!signal.aborted && [401, 403, 404].includes(res.status)) {
 					revision++;
+					syncedThrough = undefined;
 					messages = [];
 					ready = false;
 					hasMore = false;
@@ -128,9 +131,13 @@
 			try {
 				let page = await fetchPage();
 				if (signal.aborted || start !== revision) return;
-				const newest = messages.at(-1)?.id;
 				const pages = [page];
-				while (newest && page.length === pageSize && !page.some((item) => item.id === newest)) {
+				// Cross the previous position even if the message itself was hard-deleted.
+				while (
+					syncedThrough &&
+					page.length === pageSize &&
+					compareMessages(page[0], syncedThrough) > 0
+				) {
 					page = await fetchPage(page[0].id);
 					if (signal.aborted || start !== revision) return;
 					pages.push(page);
@@ -141,15 +148,15 @@
 					return;
 				}
 				const incoming = pages.reverse().flat();
-				const overlap = incoming.length
-					? messages.findIndex((item) => item.id === incoming[0].id)
-					: -1;
-				if (overlap < 0 || page.length < pageSize) {
+				if (!syncedThrough || page.length < pageSize) {
 					messages = incoming;
 					hasMore = page.length === pageSize;
 				} else {
-					messages = [...messages.slice(0, overlap), ...incoming];
+					const older = messages.filter((item) => compareMessages(item, incoming[0]) < 0);
+					messages = [...older, ...incoming];
 				}
+				const latest = incoming.at(-1);
+				syncedThrough = latest && { createdAt: latest.createdAt, id: latest.id };
 				ready = true;
 				error = undefined;
 			} catch (err) {
@@ -171,17 +178,41 @@
 		void syncLatest();
 		const sub = pb
 			.collection('messages')
-			.subscribe<{ id: string; deleted_at?: string }>(
+			.subscribe<RealtimeMessage>(
 				'*',
-				({ record }) => {
+				({ action, record }) => {
 					if (signal.aborted) return;
-					// A deleted message may be older than the latest history page.
-					if (record.deleted_at) handleMessageDeleted(record.id, record.deleted_at);
-					refresh();
+					const message: Message = {
+						id: record.id,
+						channelId: record.channel_id,
+						content: record.content,
+						createdAt: record.created_at,
+						editedAt: record.edited_at,
+						deletedAt: record.deleted_at,
+						sender: record.sender
+					};
+
+					switch (action) {
+						case 'create':
+							insertMessage(message);
+							break;
+
+						case 'update':
+							if (!messages.some((m) => m.id === message.id)) break;
+							messages = messages.map((m) => (m.id === message.id ? message : m));
+							messageRevision++;
+							break;
+
+						case 'delete':
+							if (!messages.some((m) => m.id === message.id)) break;
+							messages = messages.filter((m) => m.id !== message.id);
+							messageRevision++;
+							break;
+					}
 				},
 				{
 					filter: pb.filter('channel_id = {:channelId}', { channelId }),
-					fields: 'id,deleted_at'
+					fields: 'id,channel_id,content,created_at,edited_at,deleted_at,sender'
 				}
 			)
 			.then((unsubscribe) => {
@@ -206,7 +237,16 @@
 	function handleSelectChannel(id: string) {
 		activeChannelId = id;
 	}
+	function compareMessages(a: Message, b: Pick<Message, 'createdAt' | 'id'>) {
+		return a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+	}
 
+	function insertMessage(message: Message) {
+		if (messages.some((m) => m.id === message.id)) return;
+
+		messageRevision++;
+		messages = [...messages, message].sort(compareMessages);
+	}
 	async function handleSendMessage(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		const form = event.currentTarget;
 		const content = String(new FormData(form).get('content') ?? '').trim();
@@ -235,9 +275,13 @@
 				}
 			);
 			if (!res.ok) throw new Error(await apiErrorMessage(res));
+
+			const { data }: ApiResponse<Message> = await res.json();
+
 			if (refresh !== refreshMessages) return;
+
 			form.reset();
-			refresh();
+			insertMessage(data);
 		} catch (err) {
 			if (refresh !== refreshMessages) return;
 			error = err instanceof Error ? err.message : 'Unable to send the message. Please try again.';
