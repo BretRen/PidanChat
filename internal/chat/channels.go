@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -180,4 +181,122 @@ func leaveChannel(a app, e *event, m actor) (result, error) {
 		return result{}, err
 	}
 	return result{code: 204}, a.Delete(r)
+}
+
+func listChannelMembers(a app, e *event, m actor) (result, error) {
+	c := e.Request.PathValue("channel")
+	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+		return result{}, err
+	}
+
+	offset := 0
+
+	if raw := e.Request.URL.Query().Get("offset"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 0 {
+			return result{}, fail(422, "Offset must be a non-negative integer.")
+		}
+
+		offset = value
+	}
+
+	type channelMember struct {
+		ID       string `json:"id" db:"id"`
+		UserID   string `json:"userId" db:"user_id"`
+		Nickname string `json:"nickname" db:"name"`
+		Initials string `json:"initials" db:"-"`
+		JoinedAt string `json:"joinedAt" db:"joined_at"`
+	}
+
+	members := []channelMember{}
+
+	err := a.DB().NewQuery(`
+    SELECT cm.id, cm.user_id, u.name, cm.joined_at
+    FROM channel_members cm
+    JOIN users u ON u.id = cm.user_id
+    WHERE cm.channel_id = {:c}
+    ORDER BY cm.joined_at DESC, cm.id DESC
+    LIMIT 50 OFFSET {:offset}
+`).Bind(params{
+		"c":      c,
+		"offset": offset,
+	}).All(&members)
+
+	if err != nil {
+		return result{}, err
+	}
+
+	for i := range members {
+		members[i].Initials = initials(members[i].Nickname)
+	}
+
+	return result{code: 200, data: members}, nil
+}
+
+func addChannelMembership(a app, e *event, m actor) (result, error) {
+	c := e.Request.PathValue("channel")
+	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+		return result{}, err
+	}
+
+	var b struct {
+		UserID string `json:"userId"`
+	}
+
+	if err := body(e, &b); err != nil {
+		return result{}, err
+	}
+
+	if b.UserID == "" {
+		return result{}, fail(422, "User ID is required.")
+	}
+
+	if _, err := resolve(a, m.Workspace.ID, b.UserID); err != nil {
+		return result{}, err
+	}
+
+	if err := addChannelMember(a, c, b.UserID); err != nil {
+		if uniqueConflict(err) {
+			return result{}, fail(409, "User is already a channel member.")
+		}
+
+		return result{}, err
+	}
+
+	return result{code: 204}, nil //wait, use 204 or 201? anyway
+}
+
+func deleteChannelMembership(a app, e *event, m actor) (result, error) {
+	c := e.Request.PathValue("channel")
+	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+		return result{}, err
+	}
+
+	record, err := a.FindFirstRecordByFilter(
+		"channel_members",
+		"channel_id={:c} && id={:m}",
+		params{
+			"c": c,
+			"m": e.Request.PathValue("member"),
+		},
+	)
+
+	if err != nil {
+		return result{}, found(err)
+	}
+
+	uid := record.GetString("user_id")
+
+	target, err := resolve(a, m.Workspace.ID, uid)
+	if err != nil {
+		return result{}, err
+	}
+
+	if uid == m.Workspace.OwnerID ||
+		uid == e.Auth.Id ||
+		(!m.isOwner() && target.Membership.Role == "admin") {
+		return result{}, fail(403, "Protected member")
+	}
+
+	return result{code: 204}, a.Delete(record)
 }

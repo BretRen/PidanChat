@@ -14,9 +14,10 @@
 		'workspace.update': 'Rename workspace',
 		'members.invite': 'Invite members',
 		'members.remove': 'Remove members',
-		'channels.manage': 'Create channels',
+		'channels.manage': 'Manage channels',
+		'channels.members.manage': 'Manage channel members',
 		'messages.send': 'Send messages',
-		'messages.manage': 'Manage messages (reserved)'
+		'messages.manage': 'Manage messages'
 	};
 	let dialog: HTMLDialogElement;
 	let members = $state<Member[]>([]);

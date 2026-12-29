@@ -138,6 +138,11 @@ func Register(r *router.Router[*event]) {
 	channel.PUT("/membership", scope("", joinChannel))
 	channel.DELETE("/membership", scope("", leaveChannel))
 
+	// Channel members
+	channel.GET("/members", scope("", listChannelMembers))
+	channel.POST("/members", scope("channels.members.manage", addChannelMembership))
+	channel.DELETE("/members/{member}", scope("channels.members.manage", deleteChannelMembership))
+
 	// Channel messages
 	messages := channel.Group("/messages")
 	messages.GET("", scope("", history)).BindFunc(verified)

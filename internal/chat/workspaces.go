@@ -10,7 +10,7 @@ import (
 
 const ownerOnly = "@owner"
 
-var grants = []string{"workspace.update", "members.invite", "members.remove", "channels.manage", "messages.send", "messages.manage"}
+var grants = []string{"workspace.update", "members.invite", "members.remove", "channels.manage", "messages.send", "messages.manage", "channels.members.manage"}
 var slugPattern = regexp.MustCompile("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 
 type workspace struct {
@@ -204,7 +204,7 @@ func create(e *event) error {
 		if _, err := createRecord(tx, "workspace_members", object{"workspace_id": ws, "user_id": e.Auth.Id, "status": 1, "joined_at": now()}); err != nil {
 			return err
 		}
-		for name, permissions := range map[string][]string{"Admin": {"workspace.update", "members.invite", "messages.send"}, "Member": {"messages.send"}} {
+		for name, permissions := range map[string][]string{"Admin": {"workspace.update", "members.invite", "messages.send", "channels.members.manage"}, "Member": {"messages.send"}} {
 			if _, err := createRecord(tx, "workspace_roles", object{"workspace_id": ws, "key": strings.ToLower(name), "name": name, "permissions": permissions, "is_system": true}); err != nil {
 				return err
 			}

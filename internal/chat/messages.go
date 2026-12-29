@@ -153,11 +153,6 @@ func deleteMessage(a app, e *event, m actor) (result, error) {
 		return result{}, err
 	}
 
-	// I don't think we need this
-	// if err := requireChannelMember(a, c, e.Auth.Id); err != nil {
-	// 	return result{}, err
-	// }
-
 	if r.GetString("sender_id") != e.Auth.Id && !m.can("messages.manage") {
 		return result{}, fail(403, "You cannot delete other people's messages.")
 	}
