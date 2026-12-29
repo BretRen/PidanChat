@@ -1,0 +1,6 @@
+package chat
+
+
+func stamp() string {
+	return now() // want "PC005"
+}

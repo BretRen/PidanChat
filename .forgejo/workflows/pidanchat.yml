@@ -26,6 +26,11 @@ jobs:
           pnpm --dir frontend run check
           pnpm --dir frontend run lint
           pnpm --dir frontend run build
+      - name: Check PidanChat conventions
+        run: |
+          go -C tools/pidanlint test ./...
+          go -C tools/pidanlint build -o pidanlint .
+          ./tools/pidanlint/pidanlint ./internal/chat
       - name: Verify server
         run: |
           go mod verify
