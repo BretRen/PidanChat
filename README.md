@@ -71,6 +71,14 @@ go build -o pidanchat .
 
 For development, start the server and run `pnpm --dir frontend run dev` in another terminal. For containers use `docker compose up --build`. See [operations](docs/deployment.md), [architecture](docs/architecture.md) and [status](docs/roadmap.md).
 
+## Tags Suffix
+- None = Stable
+- `rc` = Release Candidate, almost stable
+- `beta` = just fixing bugs
+- `alpha` = Not stable, fixing bugs, don't have new features
+- `dev` = Under rapid development; extremely unstable (release weekly) <- Here we at
+- `canary` = Submitting code on a daily or per-feature basis, may cause your computer to explode at any moment xD. <- Also this
+
 ## Features
 
 - Registration, email verification, password recovery and account settings
