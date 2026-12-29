@@ -8,6 +8,7 @@
 	import { toast } from '#lib/toast.svelte.ts';
 	import Avatar from './Avatar.svelte';
 	import WorkspaceSettings from './WorkspaceSettings.svelte';
+	import FormModal from './FormModal.svelte';
 
 	let {
 		workspace,
@@ -32,6 +33,8 @@
 	const joinedChannels = $derived(channels.filter((c) => c.joined));
 	const canManage = $derived(workspace.permissions.includes('channels.manage'));
 	async function leaveWorkspace() {
+		leaveWorkspaceSubmitting = true;
+		leaveWorkspaceError = '';
 		try {
 			const response = await fetch(`/api/v1/workspaces/${workspace.id}/members/me`, {
 				method: 'DELETE',
@@ -41,17 +44,23 @@
 				}
 			});
 			if (!response.ok) {
-				const reason = await apiErrorMessage(response);
-				toast.error(reason);
+				leaveWorkspaceError = await apiErrorMessage(response);
 				return;
 			}
 
 			toast.info('Successfully left the workspace!');
 			await goto(resolve('/dashboard'));
 		} catch {
-			toast.error('Could not leave the workspace.');
+			leaveWorkspaceError = 'Could not leave the workspace.';
+		} finally {
+			leaveWorkspaceSubmitting = false;
 		}
 	}
+
+	// Leave workspace
+	let leaveWorkspaceOpen = $state(false);
+	let leaveWorkspaceSubmitting = $state(false);
+	let leaveWorkspaceError = $state('');
 </script>
 
 <aside class="flex min-h-0 min-w-0 flex-col bg-base-100 text-base-content">
@@ -92,11 +101,15 @@
 			{#if workspace.permissions.includes('members.invite')}
 				<li><button onclick={onInvite}>Invite members</button></li>
 			{/if}
-			<div class="divider my-1"></div>
 
-			<li>
-				<button class="text-error" onclick={leaveWorkspace}>Leave workspace</button>
-			</li>
+			{#if workspace.ownerId !== pb.authStore.record?.id}
+				<div class="divider my-1"></div>
+				<li>
+					<button class="text-error" onclick={() => (leaveWorkspaceOpen = true)}>
+						Leave workspace
+					</button>
+				</li>
+			{/if}
 		</ul>
 	</div>
 
@@ -147,3 +160,36 @@
 	{/if}
 </aside>
 <WorkspaceSettings bind:this={settings} {workspace} />
+<FormModal
+	open={leaveWorkspaceOpen}
+	title="Leave Workspace"
+	submitText="Leave Workspace"
+	destructive
+	submitting={leaveWorkspaceSubmitting}
+	onSubmit={leaveWorkspace}
+	errorMessage={leaveWorkspaceError}
+	onClose={() => {
+		leaveWorkspaceOpen = false;
+		leaveWorkspaceError = '';
+	}}
+>
+	<div role="alert" class="alert alert-soft alert-warning">
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			class="h-6 w-6 shrink-0 stroke-current"
+			fill="none"
+			viewBox="0 0 24 24"
+		>
+			<path
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				stroke-width="2"
+				d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+			/>
+		</svg>
+		<span>
+			Are you sure you want to leave this workspace? You'll lose access to its channels and will
+			need a new invitation to rejoin.
+		</span>
+	</div>
+</FormModal>
