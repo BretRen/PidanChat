@@ -11,7 +11,7 @@
 
 	import type { ChatChannel, Message, User, Workspace } from '#lib/type.ts';
 	import BrowseChannels from './BrowseChannels.svelte';
-	import { invalidate } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { apiErrorMessage } from '#lib/errors.ts';
 	import {
 		ChevronDown,
@@ -218,6 +218,29 @@
 			if (pendingEdit === controller) pendingEdit = undefined;
 		}
 	}
+
+	// leaveWorkspace
+	async function leaveWorkspace() {
+		try {
+			const response = await fetch(`/api/v1/workspaces/${workspace.id}/members/me`, {
+				method: 'DELETE',
+				headers: {
+					Accept: 'application/json',
+					Authorization: `Bearer ${pb.authStore.token}`
+				}
+			});
+			if (!response.ok) {
+				const reason = await apiErrorMessage(response);
+				toast.error(reason);
+				return;
+			}
+
+			toast.info('Successfully left the workspace!');
+			goto(resolve('/dashboard'));
+		} catch {
+			toast.error('Edit failed');
+		}
+	}
 </script>
 
 <div
@@ -264,7 +287,7 @@
 				<div class="divider my-1"></div>
 
 				<li>
-					<button class="text-error" disabled>Leave workspace</button>
+					<button class="text-error" onclick={leaveWorkspace}>Leave workspace</button>
 				</li>
 			</ul>
 		</div>

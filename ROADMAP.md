@@ -5,6 +5,7 @@
 - [x] Channel Edit & Delete
 - [x] Message Edit & Delete
 - [x] Channel Membership
+- [x] Leave Workspace
 - [ ] SSE Incremental Message Synchronization (wow a long name)
 - [ ] Private Channels
   - [ ] New Permission: `manage_private_channels` For delete and look channels name

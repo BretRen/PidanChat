@@ -22,6 +22,7 @@ func main() {
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{
 		Automigrate: app.IsDev(),
 	})
+
 	chat.Hooks(app)
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		dist, err := fs.Sub(web, "frontend/build")
