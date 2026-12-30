@@ -17,9 +17,9 @@
 | C3.3 | - Join                                                                        | Finished |            | Pidan  |
 | C3.4 | - Leave                                                                       | Finished |            | Pidan  |
 | C3.5 | - List                                                                        | Finished |            | Pidan  |
-| C4   | Private Channels                                                              | Working  |            | Pidan  |
-| C4.1 | - New Permission: `manage_private_channels` For delete and look channels name | Finished |            |        |
-| C4.2 | - New Permission: `create_private_channels` For create private channels       | Finished |            |        |
+| C4   | Private Channels                                                              | Finished |            | Pidan  |
+| C4.1 | - New Permission: `manage_private_channels` For delete and look channels name | Finished |            | Pidan  |
+| C4.2 | - New Permission: `create_private_channels` For create private channels       | Finished |            | Pidan  |
 | M4   | Unread message counts                                                         | Waiting  | Accelerate |        |
 | C5   | Channel Manager                                                               | Working  |            | Pidan  |
 | M3   | Reply Messages                                                                | Waiting  |            |        |
@@ -30,7 +30,7 @@
 | D2   | Audit log                                                                     | Waiting  |            |        |
 | D2.1 | Workspace Audit log                                                           | Waiting  |            |        |
 | D2.2 | Channel Audit log                                                             | Waiting  |            |        |
-| C5   | Private Channel Recover                                                       | Waiting  |            |        |
+| C6   | Private Channel Recover                                                       | Waiting  |            |        |
 
 > C = Channel
 > M = Message
