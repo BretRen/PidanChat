@@ -14,8 +14,10 @@
 		'workspace.update': 'Rename workspace',
 		'members.invite': 'Invite members',
 		'members.remove': 'Remove members',
-		'channels.manage': 'Manage channels',
-		'channels.members.manage': 'Manage channel members',
+		'channels.manage': 'Manage public channels and their managers',
+		'channels.members.manage': 'Add and remove public channel members',
+		'channels.private.create': 'Create private channels',
+		'channels.private.manage': 'Manage private channels (including deleting unjoined channels)',
 		'messages.send': 'Send messages',
 		'messages.manage': 'Manage messages'
 	};
@@ -29,6 +31,10 @@
 	let selected = $state<string[]>([]);
 	let editing = $state('');
 	let channel = $state('');
+	const canPublic = $derived(workspace.permissions.includes('channels.manage'));
+	const canPrivate = $derived(workspace.permissions.includes('channels.private.create'));
+	let privateSelected = $state(false);
+	const isPrivate = $derived(canPrivate && (!canPublic || privateSelected));
 	let owner = $derived(workspace.role === 'owner');
 	type Tab = 'Members' | 'Roles' | 'Invitations' | 'Channels';
 	type TabItem = {
@@ -49,7 +55,7 @@
 			},
 			{
 				name: 'Channels',
-				visible: workspace.permissions.includes('channels.manage')
+				visible: canPublic || canPrivate
 			}
 		];
 
@@ -325,9 +331,20 @@
 							</div>{/each}
 					{:else if tab === 'Channels'}
 						<div>
-							<h3 class="font-semibold">Create a public channel</h3>
+							<h3 class="font-semibold">Create a {isPrivate ? 'private' : 'public'} channel</h3>
+							{#if canPrivate && canPublic}
+								<label class="mt-3 flex cursor-pointer items-center gap-3 font-medium">
+									<input
+										class="toggle toggle-primary"
+										type="checkbox"
+										bind:checked={privateSelected}
+									/>Private channel
+								</label>
+							{/if}
 							<p class="mt-1 text-base-content/65">
-								Everyone in this workspace will be able to see this channel.
+								{isPrivate
+									? 'Only members can read messages. People with permission to manage private channels can see its name and delete it.'
+									: 'Everyone in this workspace can read messages and join.'}
 							</p>
 						</div>
 						<form
@@ -335,7 +352,8 @@
 							onsubmit={(e) => {
 								e.preventDefault();
 								void perform(async () => {
-									await api('/channels', 'POST', { name: channel });
+									await api('/channels', 'POST', { name: channel.trim(), isPrivate });
+									privateSelected = false;
 									channel = '';
 									dialog.close();
 									await refreshAll();
@@ -345,13 +363,15 @@
 							<label class="input w-full min-w-0 sm:flex-1">
 								<input
 									class="min-w-0"
-									placeholder="Public channel name"
-									aria-label="Public channel name"
+									placeholder="Channel name"
+									aria-label="Channel name"
 									bind:value={channel}
 									maxlength="80"
 									required
 								/>
-							</label><button class="btn btn-primary" type="submit">Create channel</button>
+							</label><button class="btn btn-primary" disabled={!channel.trim()} type="submit">
+								Create channel
+							</button>
 						</form>
 					{/if}
 				</fieldset>

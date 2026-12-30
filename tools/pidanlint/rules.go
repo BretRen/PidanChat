@@ -30,7 +30,7 @@ var fields = map[string]string{
 	"workspace_member_roles": "workspace_id membership_id role_id",
 	"workspace_invitations":  "workspace_id created_by email token_hash expires_at created_at accepted_at revoked_at",
 	"channels":               "workspace_id name description is_private created_by_id created_at",
-	"channel_members":        "channel_id user_id joined_at",
+	"channel_members":        "channel_id user_id joined_at role",
 	"topics":                 "channel_id title created_by_id is_archived created_at",
 	"messages":               "channel_id topic_id sender_id content created_at edited_at deleted_at",
 }

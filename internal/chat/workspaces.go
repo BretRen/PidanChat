@@ -10,7 +10,7 @@ import (
 
 const ownerOnly = "@owner"
 
-var grants = []string{"workspace.update", "members.invite", "members.remove", "channels.manage", "messages.send", "messages.manage", "channels.members.manage"}
+var grants = []string{"workspace.update", "members.invite", "members.remove", "channels.manage", "messages.send", "messages.manage", "channels.members.manage", "channels.private.create", "channels.private.manage"}
 var slugPattern = regexp.MustCompile("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 
 type workspace struct {
@@ -215,7 +215,7 @@ func create(e *event) error {
 			return err
 		}
 
-		return addChannelMember(tx, c.Id, e.Auth.Id)
+		return addChannelMember(tx, c.Id, e.Auth.Id, channelRoleManager)
 	})
 	if err != nil {
 		return err

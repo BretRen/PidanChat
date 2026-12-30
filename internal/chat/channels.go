@@ -7,10 +7,15 @@ import (
 	"strconv"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 const defaultChannelName = "general"
+const (
+	channelRoleMember  = "member"
+	channelRoleManager = "manager"
+)
 
 type channel struct {
 	ID          string  `json:"id" db:"id"`
@@ -20,34 +25,102 @@ type channel struct {
 	Created     string  `json:"createdAt" db:"created_at"`
 	Private     bool    `json:"isPrivate" db:"is_private"`
 	Joined      bool    `json:"joined" db:"joined"`
+	MyRole      *string `json:"myRole" db:"my_role"`
+}
+
+func isChannelManager(a app, channelID, userID string) (bool, error) {
+	count, err := a.CountRecords(
+		"channel_members",
+		dbx.HashExp{
+			"channel_id": channelID,
+			"user_id":    userID,
+			"role":       channelRoleManager,
+		},
+	)
+
+	if err != nil {
+		return false, err
+	}
+
+	return count > 0, nil
+}
+
+func canManageChannel(
+	a app,
+	m actor,
+	channel *core.Record,
+	userID string,
+	publicPermission string,
+) (bool, error) {
+	permission := publicPermission
+	if channel.GetBool("is_private") {
+		permission = "channels.private.manage"
+	}
+
+	if m.can(permission) {
+		return true, nil
+	}
+
+	return isChannelManager(a, channel.Id, userID)
 }
 
 func listChannels(a app, e *event, m actor) (result, error) {
 	out := []channel{}
-	err := a.DB().NewQuery(`
-		SELECT c.id, c.name, c.workspace_id, c.description, c.created_at, c.is_private,
-		       EXISTS (
-		           SELECT 1 FROM channel_members cm
-		           WHERE cm.channel_id = c.id AND cm.user_id = {:u}
-		       ) AS joined
-		FROM channels c
-		WHERE c.workspace_id = {:w} AND c.is_private = 0
-		ORDER BY c.created_at, c.id
-	`).Bind(params{"w": m.Workspace.ID, "u": e.Auth.Id}).All(&out)
+	canManagePrivate := m.can("channels.private.manage")
+
+	q := a.DB().
+		Select(
+			"c.id",
+			"c.name",
+			"c.workspace_id",
+			`(CASE
+				WHEN c.is_private = 1 AND cm.id IS NULL
+				THEN NULL
+				ELSE c.description
+			END) AS description`,
+			"c.created_at",
+			"c.is_private",
+			"(cm.id IS NOT NULL) AS joined",
+			"cm.role AS my_role",
+		).
+		From("channels c").
+		LeftJoin("channel_members cm", dbx.NewExp(
+			"cm.channel_id = c.id AND cm.user_id = {:u}",
+			params{"u": e.Auth.Id},
+		)).
+		Where(dbx.HashExp{
+			"c.workspace_id": m.Workspace.ID,
+		})
+
+	if !canManagePrivate {
+		q.AndWhere(dbx.Or(
+			dbx.HashExp{"c.is_private": false},
+			dbx.NewExp("cm.id IS NOT NULL"),
+		))
+	}
+
+	err := q.
+		OrderBy("c.created_at", "c.id").
+		All(&out)
+
 	return result{code: 200, data: out}, err
 }
 
-func addChannelMember(a app, channelID, userID string) error {
+func addChannelMember(a app, channelID, userID, role string) error {
 	_, err := createRecord(a, "channel_members", object{
 		"channel_id": channelID,
 		"user_id":    userID,
 		"joined_at":  now(),
+		"role":       role,
 	})
 	return err
 }
 
 func newChannel(a app, e *event, m actor) (result, error) {
-	var b struct{ Name string }
+	var b struct {
+		Name      string
+		IsPrivate bool
+	}
 	if err := body(e, &b); err != nil {
 		return result{}, err
 	}
@@ -55,18 +128,67 @@ func newChannel(a app, e *event, m actor) (result, error) {
 	if !valid(name, 1, 80) {
 		return result{}, fail(422, "Invalid channel name")
 	}
-	r, err := createRecord(a, "channels", object{"name": name, "workspace_id": m.Workspace.ID, "created_by_id": e.Auth.Id})
+
+	// kind of confuse but yea
+	if (!b.IsPrivate && !m.can("channels.manage")) || (b.IsPrivate && !m.can("channels.private.create")) {
+		return result{}, fail(403, "You don't have permission to create this channel")
+	}
+
+	r, err := createRecord(a, "channels", object{"name": name, "workspace_id": m.Workspace.ID, "created_by_id": e.Auth.Id, "is_private": b.IsPrivate})
 	if err != nil {
 		if uniqueConflict(err) {
 			return result{}, fail(409, "Channel already exists")
 		}
 		return result{}, err
 	}
-	if err := addChannelMember(a, r.Id, e.Auth.Id); err != nil {
+	if err := addChannelMember(a, r.Id, e.Auth.Id, channelRoleManager); err != nil {
 		return result{}, err
 	}
 
-	return result{code: 201, data: channel{ID: r.Id, Name: name, Workspace: m.Workspace.ID, Created: r.GetString("created_at"), Joined: true}}, nil
+	role := channelRoleManager
+	return result{code: 201, data: channel{
+		ID:        r.Id,
+		Name:      name,
+		Workspace: m.Workspace.ID,
+		Created:   r.GetString("created_at"),
+		Joined:    true,
+		Private:   b.IsPrivate,
+		MyRole:    &role,
+	}}, nil
+}
+
+// findChannel returns a channel within the specified workspace.
+func findChannel(a app, workspaceID, channelID string) (*core.Record, error) {
+	record, err := a.FindFirstRecordByFilter(
+		"channels",
+		"id={:c} && workspace_id={:w}",
+		params{"c": channelID, "w": workspaceID},
+	)
+	return record, found(err)
+}
+
+// Actually, I even don't know type can combine like below
+
+// accessibleChannel returns a channel if the user can access it. It does not verify whether the user is a member of the workspace.
+func accessibleChannel(a app, workspaceID, channelID, userID string) (*core.Record, error) {
+	channel, err := findChannel(a, workspaceID, channelID)
+	if err != nil {
+		return nil, err
+	}
+
+	if !channel.GetBool("is_private") {
+		return channel, nil
+	}
+
+	if _, err := a.FindFirstRecordByFilter(
+		"channel_members",
+		"channel_id={:c} && user_id={:u}",
+		params{"c": channelID, "u": userID},
+	); err != nil {
+		return nil, found(err)
+	}
+
+	return channel, nil
 }
 
 func publicChannel(a app, workspaceID, channelID string) (*core.Record, error) {
@@ -86,9 +208,17 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 
 	c := e.Request.PathValue("channel")
 
-	record, err := publicChannel(a, m.Workspace.ID, c)
+	record, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id)
 	if err != nil {
 		return result{}, err
+	}
+
+	allowed, err := canManageChannel(a, m, record, e.Auth.Id, "channels.manage")
+	if err != nil {
+		return result{}, err
+	}
+	if !allowed {
+		return result{}, fail(403, "You don't have permission to update this channel")
 	}
 
 	if err := body(e, &b); err != nil {
@@ -137,9 +267,18 @@ func updateChannel(a app, e *event, m actor) (result, error) {
 func deleteChannel(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
 
-	record, err := publicChannel(a, m.Workspace.ID, c)
+	record, err := findChannel(a, m.Workspace.ID, c)
 	if err != nil {
 		return result{}, err
+	}
+
+	isPrivate := record.GetBool("is_private")
+	if isPrivate {
+		if !m.can("channels.private.manage") {
+			return result{}, missing()
+		}
+	} else if !m.can("channels.manage") {
+		return result{}, fail(403, "You don't have permission to delete this channel")
 	}
 
 	if record.GetString("name") == defaultChannelName {
@@ -159,7 +298,7 @@ func joinChannel(a app, e *event, m actor) (result, error) {
 		return result{}, err
 	}
 
-	if err := addChannelMember(a, c, e.Auth.Id); err != nil && !uniqueConflict(err) {
+	if err := addChannelMember(a, c, e.Auth.Id, channelRoleMember); err != nil && !uniqueConflict(err) {
 		return result{}, err
 	}
 
@@ -168,7 +307,7 @@ func joinChannel(a app, e *event, m actor) (result, error) {
 
 func leaveChannel(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+	if _, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id); err != nil {
 		return result{}, err
 	}
 
@@ -180,12 +319,25 @@ func leaveChannel(a app, e *event, m actor) (result, error) {
 		}
 		return result{}, err
 	}
+
+	// check if trying leave last CM
+	if r.GetString("role") == channelRoleManager {
+		count, err := countChannelManagers(a, c)
+		if err != nil {
+			return result{}, err
+		}
+
+		if count <= 1 {
+			return result{}, fail(409, "Assign another channel manager before leaving.") // this "managership" weird word is even exist!
+		}
+	}
+
 	return result{code: 204}, a.Delete(r)
 }
 
 func listChannelMembers(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+	if _, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id); err != nil {
 		return result{}, err
 	}
 
@@ -206,12 +358,13 @@ func listChannelMembers(a app, e *event, m actor) (result, error) {
 		Nickname string `json:"nickname" db:"name"`
 		Initials string `json:"initials" db:"-"`
 		JoinedAt string `json:"joinedAt" db:"joined_at"`
+		Role     string `json:"role" db:"role"`
 	}
 
 	members := []channelMember{}
 
 	err := a.DB().NewQuery(`
-    SELECT cm.id, cm.user_id, u.name, cm.joined_at
+	  SELECT cm.id, cm.user_id, u.name, cm.joined_at, cm.role
     FROM channel_members cm
     JOIN users u ON u.id = cm.user_id
     WHERE cm.channel_id = {:c}
@@ -235,8 +388,17 @@ func listChannelMembers(a app, e *event, m actor) (result, error) {
 
 func addChannelMembership(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+	record, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id)
+	if err != nil {
 		return result{}, err
+	}
+
+	allowed, err := canManageChannel(a, m, record, e.Auth.Id, "channels.members.manage")
+	if err != nil {
+		return result{}, err
+	}
+	if !allowed {
+		return result{}, fail(403, "You don't have permission to add membership in this channel")
 	}
 
 	var b struct {
@@ -255,7 +417,7 @@ func addChannelMembership(a app, e *event, m actor) (result, error) {
 		return result{}, err
 	}
 
-	if err := addChannelMember(a, c, b.UserID); err != nil {
+	if err := addChannelMember(a, c, b.UserID, channelRoleMember); err != nil {
 		if uniqueConflict(err) {
 			return result{}, fail(409, "User is already a channel member.")
 		}
@@ -268,11 +430,20 @@ func addChannelMembership(a app, e *event, m actor) (result, error) {
 
 func deleteChannelMembership(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+	channel, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id)
+	if err != nil {
 		return result{}, err
 	}
 
-	record, err := a.FindFirstRecordByFilter(
+	allowed, err := canManageChannel(a, m, channel, e.Auth.Id, "channels.members.manage")
+	if err != nil {
+		return result{}, err
+	}
+	if !allowed {
+		return result{}, fail(403, "You don't have permission to delete membership in this channel")
+	}
+
+	channelMember, err := a.FindFirstRecordByFilter(
 		"channel_members",
 		"channel_id={:c} && id={:m}",
 		params{
@@ -285,18 +456,95 @@ func deleteChannelMembership(a app, e *event, m actor) (result, error) {
 		return result{}, found(err)
 	}
 
-	uid := record.GetString("user_id")
+	uid := channelMember.GetString("user_id")
 
-	target, err := resolve(a, m.Workspace.ID, uid)
+	targetMember, err := resolve(a, m.Workspace.ID, uid)
 	if err != nil {
 		return result{}, err
 	}
 
 	if uid == m.Workspace.OwnerID ||
 		uid == e.Auth.Id ||
-		(!m.isOwner() && target.Membership.Role == "admin") {
+		(!m.isOwner() && targetMember.Membership.Role == "admin") {
 		return result{}, fail(403, "Protected member")
 	}
 
-	return result{code: 204}, a.Delete(record)
+	// check if trying remove last CM
+	if channelMember.GetString("role") == channelRoleManager {
+		count, err := countChannelManagers(a, c)
+		if err != nil {
+			return result{}, err
+		}
+
+		if count <= 1 {
+			return result{}, fail(409, "Each channel must have at least one manager")
+		}
+	}
+
+	return result{code: 204}, a.Delete(channelMember)
+}
+
+func updateChannelMemberRole(a app, e *event, m actor) (result, error) {
+	c := e.Request.PathValue("channel")
+	member := e.Request.PathValue("member")
+
+	var b struct {
+		Role string `json:"role"`
+	}
+	if err := body(e, &b); err != nil {
+		return result{}, err
+	}
+	if b.Role != channelRoleMember && b.Role != channelRoleManager {
+		return result{}, fail(422, "The role must be member or manager")
+	}
+
+	channel, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id)
+	if err != nil {
+		return result{}, err
+	}
+
+	allowed, err := canManageChannel(a, m, channel, e.Auth.Id, "channels.manage")
+	if err != nil {
+		return result{}, err
+	}
+	if !allowed {
+		return result{}, fail(403, "You don't have permission to update role in this channel")
+	}
+
+	targetMember, err := a.FindFirstRecordByFilter(
+		"channel_members",
+		"channel_id={:c} && id={:m}",
+		params{
+			"c": c,
+			"m": member,
+		},
+	)
+	if err != nil {
+		return result{}, found(err)
+	}
+
+	// check if trying remove last CM
+	if targetMember.GetString("role") == channelRoleManager &&
+		b.Role == channelRoleMember {
+
+		count, err := countChannelManagers(a, channel.Id)
+		if err != nil {
+			return result{}, err
+		}
+
+		if count <= 1 {
+			return result{}, fail(409, "Each channel must have at least one manager")
+		}
+	}
+
+	targetMember.Set("role", b.Role)
+
+	return result{code: 204}, a.Save(targetMember)
+}
+
+func countChannelManagers(a app, channelID string) (int64, error) {
+	return a.CountRecords("channel_members", dbx.HashExp{
+		"channel_id": channelID,
+		"role":       channelRoleManager,
+	})
 }

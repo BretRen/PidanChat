@@ -8,6 +8,7 @@
 	import MessageList from './MessageList.svelte';
 	import MessageComposer from './MessageComposer.svelte';
 	import BrowseChannels from './BrowseChannels.svelte';
+	import DeleteChannelModal from './DeleteChannelModal.svelte';
 	import ChannelSettings from './ChannelSettings.svelte';
 
 	interface Props {
@@ -51,10 +52,12 @@
 	}: Props = $props();
 	let openChannelSetting = $state(false);
 	let browsing = $state(false);
+	let deletion = $state<ChatChannel>();
 	let pendingId = $state('');
 	let membershipError = $state('');
 
 	function browse() {
+		void invalidate(`/api/v1/workspaces/${workspace.id}/channels`);
 		membershipError = '';
 		browsing = true;
 	}
@@ -115,6 +118,7 @@
 			changing={!!pendingId}
 			onSettings={() => {
 				membershipError = '';
+				void invalidate(`/api/v1/workspaces/${workspace.id}/channels`);
 				openChannelSetting = true;
 			}}
 		/>
@@ -145,6 +149,11 @@
 </div>
 <BrowseChannels
 	open={browsing}
+	onDelete={workspace.permissions.includes('channels.private.manage')
+		? (channel) => {
+				deletion = channel;
+			}
+		: undefined}
 	{channels}
 	{pendingId}
 	errorMessage={membershipError}
@@ -155,6 +164,15 @@
 	onJoin={(id) => setChannelMembership(id, true)}
 	onSelect={selectChannel}
 />
+{#if deletion}
+	<DeleteChannelModal
+		open
+		channel={deletion}
+		token={pb.authStore.token}
+		workspaceId={workspace.id}
+		onClose={() => (deletion = undefined)}
+	/>
+{/if}
 {#if activeChannel}
 	{#key activeChannel.id}
 		<ChannelSettings

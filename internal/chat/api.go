@@ -127,12 +127,12 @@ func Register(r *router.Router[*event]) {
 	// Workspace channels
 	channels := w.Group("/channels")
 	channels.GET("", scope("", listChannels))
-	channels.POST("", scope("channels.manage", newChannel))
+	channels.POST("", scope("", newChannel))
 
 	// Channel
 	channel := channels.Group("/{channel}")
-	channel.PATCH("", scope("channels.manage", updateChannel))
-	channel.DELETE("", scope("channels.manage", deleteChannel))
+	channel.PATCH("", scope("", updateChannel))
+	channel.DELETE("", scope("", deleteChannel))
 
 	// Channel membership
 	channel.PUT("/membership", scope("", joinChannel))
@@ -140,8 +140,9 @@ func Register(r *router.Router[*event]) {
 
 	// Channel members
 	channel.GET("/members", scope("", listChannelMembers))
-	channel.POST("/members", scope("channels.members.manage", addChannelMembership))
-	channel.DELETE("/members/{member}", scope("channels.members.manage", deleteChannelMembership))
+	channel.POST("/members", scope("", addChannelMembership))
+	channel.DELETE("/members/{member}", scope("", deleteChannelMembership))
+	channel.PATCH("/members/{member}", scope("", updateChannelMemberRole))
 
 	// Channel messages
 	messages := channel.Group("/messages")

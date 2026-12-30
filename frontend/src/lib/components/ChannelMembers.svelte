@@ -1,11 +1,13 @@
 <script lang="ts">
+	import { channelPermissions } from '#lib/channelPermissions.ts';
+	import { invalidate } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { ArrowLeft, UserPlus } from '@lucide/svelte';
-	import type { ApiResponse, ChatChannel, Workspace } from '#lib/type.ts';
+	import type { ApiResponse, ChatChannel, ChannelRole, Workspace } from '#lib/type.ts';
 	import { apiErrorMessage } from '#lib/errors.ts';
 	import Avatar from './Avatar.svelte';
 
-	type Member = { id: string; userId: string; nickname: string };
+	type Member = { id: string; userId: string; nickname: string; role?: ChannelRole };
 	let {
 		workspace,
 		channel,
@@ -20,7 +22,9 @@
 		busy?: boolean;
 	} = $props();
 
-	const canManage = $derived(workspace.permissions.includes('channels.members.manage'));
+	const permissions = $derived(channelPermissions(workspace, channel));
+	const canManage = $derived(permissions.members);
+	let roleTarget = $state('');
 	const base = $derived('/api/v1/workspaces/' + workspace.id);
 	const url = $derived(base + '/channels/' + channel.id + '/members');
 	const controller = new AbortController();
@@ -87,6 +91,7 @@
 
 	function switchList() {
 		adding = !adding;
+		roleTarget = '';
 		removing = '';
 		error = '';
 		notice = '';
@@ -96,6 +101,25 @@
 			moreCandidates = true;
 			void load();
 		} else if (!members.length) void load();
+	}
+
+	async function changeRole(member: Member) {
+		if (busy || loading || !permissions.edit) return;
+		const role = member.role === 'manager' ? 'member' : 'manager';
+		busy = true;
+		error = '';
+		notice = '';
+		try {
+			await request(url + '/' + member.id, { method: 'PATCH', body: JSON.stringify({ role }) });
+			member.role = role;
+			notice = `${member.nickname} is now a channel ${role}.`;
+			await invalidate(base + '/channels');
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Could not update channel role.';
+		} finally {
+			roleTarget = '';
+			busy = false;
+		}
 	}
 
 	async function change(member: Member) {
@@ -159,6 +183,51 @@
 							{member.nickname}{self ? ' (you)' : ''}
 						</span>
 						{#if owner}<span class="badge badge-soft badge-sm badge-primary">Owner</span>{/if}
+						{#if !adding && member.role === 'manager'}<span class="badge badge-soft badge-sm">
+								Manager
+							</span>{/if}
+						{#if !adding && permissions.edit && removing !== member.id}
+							{@const demoting = member.role === 'manager'}
+							{#if roleTarget === member.id}
+								<div class="flex w-full flex-wrap items-center justify-end gap-2">
+									<span class="mr-auto text-sm wrap-anywhere">
+										{demoting
+											? self
+												? 'Step down as channel manager?'
+												: `Remove manager rights from ${member.nickname}?`
+											: `Let ${member.nickname} edit this channel and manage its members and managers?`}
+									</span>
+									<button
+										type="button"
+										class="btn btn-ghost btn-sm"
+										disabled={busy}
+										onclick={() => (roleTarget = '')}
+									>
+										Cancel
+									</button>
+									<button
+										type="button"
+										class="btn btn-primary btn-sm"
+										disabled={busy || loading}
+										onclick={() => changeRole(member)}
+									>
+										Confirm
+									</button>
+								</div>
+							{:else}
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm"
+									disabled={busy || loading}
+									onclick={() => {
+										removing = '';
+										roleTarget = member.id;
+									}}
+								>
+									{demoting ? (self ? 'Step down' : 'Demote') : 'Make manager'}
+								</button>
+							{/if}
+						{/if}
 						{#if adding}
 							{#if joined.has(member.userId) || (self && channel.joined)}
 								<span class="text-xs text-base-content/60">Joined</span>
@@ -172,7 +241,7 @@
 									Add
 								</button>
 							{/if}
-						{:else if canManage && !self && !owner}
+						{:else if canManage && !self && !owner && roleTarget !== member.id}
 							{#if removing === member.id}
 								<div class="flex w-full flex-wrap items-center justify-end gap-2">
 									<span class="mr-auto text-sm">Remove from this channel?</span>
@@ -198,7 +267,10 @@
 									type="button"
 									class="btn btn-ghost text-error btn-sm"
 									disabled={busy || loading}
-									onclick={() => (removing = member.id)}
+									onclick={() => {
+										roleTarget = '';
+										removing = member.id;
+									}}
 								>
 									Remove
 								</button>

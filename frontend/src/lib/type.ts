@@ -35,6 +35,8 @@ export interface Workspace {
 	createdAt: string;
 }
 
+export type ChannelRole = 'member' | 'manager';
+
 export interface Channel {
 	id: string;
 	workspaceId: string;
@@ -42,10 +44,11 @@ export interface Channel {
 	description: string | null;
 	isPrivate: boolean;
 	joined: boolean;
+	myRole: ChannelRole | null;
 	createdAt: string;
 }
 
-export type ChatChannel = Pick<Channel, 'id' | 'name' | 'joined'> &
+export type ChatChannel = Pick<Channel, 'id' | 'name' | 'joined' | 'myRole' | 'isPrivate'> &
 	Partial<Pick<Channel, 'description'>>;
 
 export interface Message {
@@ -82,6 +85,8 @@ export type Permission =
 	| 'members.invite'
 	| 'members.remove'
 	| 'channels.manage'
+	| 'channels.private.create'
+	| 'channels.private.manage'
 	| 'messages.send'
 	| 'messages.manage'
 	| 'channels.members.manage';

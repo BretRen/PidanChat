@@ -32,28 +32,61 @@ func (msg *message) present() {
 
 func history(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+	if _, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id); err != nil {
 		return result{}, err
 	}
+
 	out := []message{}
-	p := params{"c": c, "w": m.Workspace.ID}
-	q := `SELECT x.id,x.channel_id,x.content,x.created_at,x.edited_at,x.deleted_at,x.sender_id,u.name FROM messages x JOIN users u ON u.id=x.sender_id
- JOIN channels c ON c.id=x.channel_id WHERE c.workspace_id={:w} AND c.id={:c} AND c.is_private=0 AND x.topic_id=''`
+	q := a.DB().
+		Select(
+			"x.id",
+			"x.channel_id",
+			"x.content",
+			"x.created_at",
+			"x.edited_at",
+			"x.deleted_at",
+			"x.sender_id",
+			"u.name",
+		).
+		From("messages x").
+		InnerJoin("users u", dbx.NewExp("u.id = x.sender_id")).
+		Where(dbx.HashExp{
+			"x.channel_id": c,
+			"x.topic_id":   "",
+		})
+
 	if raw := e.Request.URL.Query().Get("before"); raw != "" {
-		var created string
-		if err := row(a, "SELECT created_at FROM messages WHERE id={:id} AND channel_id={:c} AND topic_id=''", params{"id": raw, "c": c}, &created); err != nil {
+		cursor, err := a.FindFirstRecordByFilter(
+			"messages",
+			"id={:id} && channel_id={:c} && topic_id=''",
+			params{"id": raw, "c": c},
+		)
+		if err != nil {
 			return result{}, found(err)
 		}
-		q += " AND (x.created_at,x.id)<({:created},{:before})"
-		p["created"] = created
-		p["before"] = raw
+
+		q.AndWhere(dbx.NewExp(
+			"(x.created_at, x.id) < ({:created}, {:before})",
+			params{
+				"created": cursor.GetString("created_at"),
+				"before":  raw,
+			},
+		))
 	}
-	err := a.DB().NewQuery(q + " ORDER BY x.created_at DESC,x.id DESC LIMIT 50").Bind(p).All(&out)
+
+	err := q.OrderBy("x.created_at DESC", "x.id DESC").
+		Limit(50).
+		All(&out)
+	if err != nil {
+		return result{}, err
+	}
+
 	slices.Reverse(out)
 	for i := range out {
 		out[i].present()
 	}
-	return result{code: 200, data: out}, err
+
+	return result{code: 200, data: out}, nil
 }
 
 func requireChannelMember(a app, channelID, userID string) error {
@@ -76,11 +109,7 @@ func requireChannelMember(a app, channelID, userID string) error {
 	return nil
 }
 
-func findMessage(a app, workspaceID, channelID, messageID string) (*core.Record, error) {
-	if _, err := publicChannel(a, workspaceID, channelID); err != nil {
-		return nil, err
-	}
-
+func findMessage(a app, channelID, messageID string) (*core.Record, error) {
 	record, err := a.FindFirstRecordByFilter(
 		"messages",
 		"id={:m} && channel_id={:c} && deleted_at='' && topic_id=''",
@@ -91,12 +120,15 @@ func findMessage(a app, workspaceID, channelID, messageID string) (*core.Record,
 
 func post(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	if _, err := publicChannel(a, m.Workspace.ID, c); err != nil {
+	channel, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id)
+	if err != nil {
 		return result{}, err
 	}
 
-	if err := requireChannelMember(a, c, e.Auth.Id); err != nil {
-		return result{}, err
+	if !channel.GetBool("is_private") {
+		if err := requireChannelMember(a, c, e.Auth.Id); err != nil {
+			return result{}, err
+		}
 	}
 
 	var b struct{ Content string }
@@ -118,13 +150,20 @@ func post(a app, e *event, m actor) (result, error) {
 
 func editMessage(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	r, err := findMessage(a, m.Workspace.ID, c, e.Request.PathValue("message"))
+	record, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id)
 	if err != nil {
 		return result{}, err
 	}
 
-	if err := requireChannelMember(a, c, e.Auth.Id); err != nil {
+	r, err := findMessage(a, c, e.Request.PathValue("message"))
+	if err != nil {
 		return result{}, err
+	}
+
+	if !record.GetBool("is_private") {
+		if err := requireChannelMember(a, c, e.Auth.Id); err != nil {
+			return result{}, err
+		}
 	}
 
 	if r.GetString("sender_id") != e.Auth.Id {
@@ -148,7 +187,11 @@ func editMessage(a app, e *event, m actor) (result, error) {
 
 func deleteMessage(a app, e *event, m actor) (result, error) {
 	c := e.Request.PathValue("channel")
-	r, err := findMessage(a, m.Workspace.ID, c, e.Request.PathValue("message"))
+	if _, err := accessibleChannel(a, m.Workspace.ID, c, e.Auth.Id); err != nil {
+		return result{}, err
+	}
+
+	r, err := findMessage(a, c, e.Request.PathValue("message"))
 	if err != nil {
 		return result{}, err
 	}

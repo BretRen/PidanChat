@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import WorkspaceInvite from '#lib/components/WorkspaceInvite.svelte';
 	import WorkspaceChat from '#lib/components/WorkspaceChat.svelte';
@@ -18,7 +18,8 @@
 
 	let activeChannelId = $state<string | undefined>();
 	const activeChannel = $derived(
-		chat?.channels.find((c) => c.id === activeChannelId) ?? chat?.channels.find((c) => c.joined)
+		chat?.channels.find((c) => c.id === activeChannelId && (!c.isPrivate || c.joined)) ??
+			chat?.channels.find((c) => c.joined)
 	);
 
 	let messages = $state<Message[]>([]);
@@ -90,6 +91,8 @@
 					ready = false;
 					hasMore = false;
 					historyError = '';
+					if (res.status === 404 && !before)
+						void invalidate(`/api/v1/workspaces/${workspaceId}/channels`);
 				}
 				throw new Error(await apiErrorMessage(res));
 			}

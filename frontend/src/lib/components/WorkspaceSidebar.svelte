@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { ArrowLeft, ChevronDown, Compass, Hash, Plus } from '@lucide/svelte';
+	import { ArrowLeft, ChevronDown, Compass, Hash, Lock, Plus } from '@lucide/svelte';
 	import type { Workspace, User, ChatChannel } from '#lib/type.ts';
 	import { apiErrorMessage } from '#lib/errors.ts';
 	import { pb } from '#lib/pb.ts';
@@ -31,7 +31,10 @@
 	} = $props();
 	let settings = $state<ReturnType<typeof WorkspaceSettings>>();
 	const joinedChannels = $derived(channels.filter((c) => c.joined));
-	const canManage = $derived(workspace.permissions.includes('channels.manage'));
+	const canCreate = $derived(
+		workspace.permissions.includes('channels.manage') ||
+			workspace.permissions.includes('channels.private.create')
+	);
 	async function leaveWorkspace() {
 		leaveWorkspaceSubmitting = true;
 		leaveWorkspaceError = '';
@@ -95,7 +98,7 @@
 			<li class="menu-title">Workspace</li>
 
 			<li><button onclick={() => settings?.open()}>Workspace settings</button></li>
-			{#if canManage}
+			{#if canCreate}
 				<li><button onclick={() => settings?.open('Channels')}>Create channel</button></li>
 			{/if}
 			{#if workspace.permissions.includes('members.invite')}
@@ -115,7 +118,7 @@
 
 	<div class="hidden items-center justify-between px-5 pt-4 md:flex">
 		<h2 class="text-xs font-semibold tracking-widest text-base-content/70 uppercase">Channels</h2>
-		{#if canManage}<button
+		{#if canCreate}<button
 				class="btn btn-square btn-ghost btn-xs"
 				aria-label="Create channel"
 				onclick={() => settings?.open('Channels')}
@@ -136,6 +139,7 @@
 			<Compass size={16} /> Browse Channels
 		</button>
 		{#each joinedChannels as channel (channel.id)}
+			{@const Icon = channel.isPrivate ? Lock : Hash}
 			<button
 				type="button"
 				aria-current={activeChannel?.id === channel.id ? 'page' : undefined}
@@ -143,7 +147,8 @@
 				onclick={() => onSelect(channel.id)}
 				disabled={changing}
 			>
-				<Hash size={16} class="shrink-0 opacity-80" />
+				<Icon size={16} class="shrink-0 opacity-80" />
+				{#if channel.isPrivate}<span class="sr-only">Private channel</span>{/if}
 				<span class="truncate">{channel.name}</span>
 			</button>
 		{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { channelPermissions } from '#lib/channelPermissions.ts';
 	import { untrack } from 'svelte';
 	import { apiErrorMessage } from '#lib/errors.ts';
 	import { toast } from '#lib/toast.svelte.ts';
@@ -30,7 +31,8 @@
 		open: boolean;
 	} = $props();
 	const workspaceId = $derived(workspace.id);
-	const canManage = $derived(workspace.permissions.includes('channels.manage'));
+	const permissions = $derived(channelPermissions(workspace, channel));
+	const canManage = $derived(permissions.edit);
 	let managingMembers = $state(false);
 	let newChannelName = $state(untrack(() => channel.name));
 	let newChannelDescription = $state(untrack(() => channel.description));
@@ -128,7 +130,16 @@
 
 	{#if tab === 'About'}
 		<div class="space-y-2 px-1">
-			<h4 class="text-lg font-semibold wrap-anywhere">#{channel.name}</h4>
+			<div class="flex flex-wrap items-center gap-2">
+				<h4 class="text-lg font-semibold wrap-anywhere">{channel.name}</h4>
+				<span class="badge badge-soft badge-sm">
+					{channel.isPrivate ? 'Private' : 'Public'}
+				</span>{#if channel.myRole === 'manager'}<span
+						class="badge badge-soft badge-sm badge-primary"
+					>
+						Channel manager
+					</span>{/if}
+			</div>
 			<p class="text-sm wrap-anywhere whitespace-pre-wrap text-base-content/70">
 				{channel.description || 'No description yet.'}
 			</p>
@@ -137,7 +148,11 @@
 			class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-base-300 p-4"
 		>
 			<p class="text-sm">
-				{channel.joined ? 'You’re a member of this channel.' : 'You’re previewing this channel.'}
+				{channel.isPrivate
+					? 'If you leave, another member with permission must add you back.'
+					: channel.joined
+						? 'You’re a member of this channel.'
+						: 'You’re previewing this channel.'}
 			</p>
 			<button
 				type="button"
@@ -163,7 +178,7 @@
 				type="text"
 				required
 				maxlength="80"
-				disabled={submitting}
+				disabled={submitting || channel.name === 'general'}
 				bind:value={newChannelName}
 				placeholder="Example"
 			/>
@@ -179,32 +194,32 @@
 				bind:value={newChannelDescription}></textarea>
 			<p class="label">Max 2000 characters</p>
 		</fieldset>
-		<section class="mt-6 space-y-3">
-			<h3 class="text-sm font-semibold text-error">Danger Zone</h3>
+		{#if permissions.delete}<section class="mt-6 space-y-3">
+				<h3 class="text-sm font-semibold text-error">Danger Zone</h3>
 
-			<div
-				class="flex flex-col gap-4 rounded-xl border border-error/30 p-4 sm:flex-row sm:items-center"
-			>
-				<div class="min-w-0 flex-1">
-					<h4 class="text-sm font-semibold">Delete this channel</h4>
-					<p class="mt-1 text-xs text-base-content/60">
-						Permanently delete this channel and all its messages. This action cannot be undone.
-					</p>
-				</div>
-
-				<button
-					type="button"
-					class="btn shrink-0 btn-soft btn-error btn-sm"
-					disabled={submitting}
-					onclick={() => (openDelete = true)}
+				<div
+					class="flex flex-col gap-4 rounded-xl border border-error/30 p-4 sm:flex-row sm:items-center"
 				>
-					Delete Channel
-				</button>
-			</div>
-		</section>
+					<div class="min-w-0 flex-1">
+						<h4 class="text-sm font-semibold">Delete this channel</h4>
+						<p class="mt-1 text-xs text-base-content/60">
+							Permanently delete this channel and all its messages. This action cannot be undone.
+						</p>
+					</div>
+
+					<button
+						type="button"
+						class="btn shrink-0 btn-soft btn-error btn-sm"
+						disabled={submitting}
+						onclick={() => (openDelete = true)}
+					>
+						Delete Channel
+					</button>
+				</div>
+			</section>{/if}
 	{/if}
 </FormModal>
-{#if canManage}
+{#if permissions.delete}
 	<DeleteChannelModal
 		open={openDelete}
 		onClose={(finished?) => {

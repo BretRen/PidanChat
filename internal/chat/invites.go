@@ -165,7 +165,7 @@ func accept(e *event) error {
 			return fmt.Errorf("find default channel: %w", err)
 		}
 
-		if err := addChannelMember(tx, channel.Id, e.Auth.Id); err != nil {
+		if err := addChannelMember(tx, channel.Id, e.Auth.Id, channelRoleMember); err != nil {
 			return err
 		}
 
