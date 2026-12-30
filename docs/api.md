@@ -21,6 +21,8 @@ The following endpoints are relative to /workspaces/{ws}.
 | /invitations | GET latest 100 pending invitations, POST with email |
 | /invitations/{invitation} | DELETE revokes the link |
 | /channels | GET public channels, POST with name |
+| /channels/{channel}/members | GET up to 50 members with optional offset, POST with userId |
+| /channels/{channel}/members/{member} | DELETE by channel membership ID |
 | /channels/{channel}/messages | GET latest 50 in ascending created_at and id order. Use ?before={messageId} for earlier messages in that channel. POST with content. |
 
 Authentication failures return 401. Inaccessible scopes return 404. Denied actions return 403 or 404 for protected operations. Expect 400 for invalid invite claims, 409 for duplicate slugs, 422 for invalid chat input and 429 for throttling. Native account requests use PocketBase error formats.

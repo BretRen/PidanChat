@@ -1,0 +1,5 @@
+minimumReleaseAgeExclude:
+  - starlight-openapi@0.27.4
+
+overrides:
+  "@astrojs/starlight>@astrojs/mdx": "8.1.0"

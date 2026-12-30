@@ -30,6 +30,13 @@ func main() {
 			return err
 		}
 		chat.Register(e.Router)
+		if _, err := fs.Stat(dist, "docs/index.html"); err == nil {
+			docs, err := fs.Sub(dist, "docs")
+			if err != nil {
+				return err
+			}
+			e.Router.GET("/docs/{path...}", apis.Static(docs, false))
+		}
 		e.Router.GET("/{path...}", apis.Static(dist, true))
 		return e.Next()
 	})

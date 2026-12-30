@@ -13,7 +13,28 @@ COPY internal/ internal/
 COPY migrations/ migrations/
 COPY --from=web /src/frontend/build frontend/build
 
-FROM source AS server
+FROM golang:1.27-bookworm AS schema
+WORKDIR /src
+COPY go.mod ./
+COPY internal/chat/ internal/chat/
+COPY tools/pidandoc/ tools/pidandoc/
+RUN go run ./tools/pidandoc
+
+FROM node:26-bookworm AS documentation
+WORKDIR /src/docs
+ENV ASTRO_TELEMETRY_DISABLED=1
+RUN npm install -g pnpm@12.23.0
+COPY docs/package.json docs/pnpm-lock.yaml docs/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY docs/ ./
+COPY frontend/static/favicon.svg ../frontend/static/favicon.svg
+COPY --from=schema /src/docs/public/openapi.json public/openapi.json
+RUN pnpm run render
+
+FROM source AS embedded
+COPY --from=documentation /src/docs/dist frontend/build/docs
+
+FROM embedded AS server
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /pidanchat .
 
 FROM debian:bookworm-slim AS runtime
@@ -26,7 +47,7 @@ EXPOSE 8090
 ENTRYPOINT ["pidanchat"]
 CMD ["serve","--http=0.0.0.0:8090","--dir=/data"]
 
-FROM source AS demo-build
+FROM embedded AS demo-build
 COPY deploy/public-demo/seed/main.go deploy/public-demo/seed/main.go
 RUN CGO_ENABLED=0 go build -tags no_ui -trimpath -ldflags="-s -w" -o /demo . && \
     CGO_ENABLED=0 go build -tags no_ui -trimpath -ldflags="-s -w" -o /seed ./deploy/public-demo/seed

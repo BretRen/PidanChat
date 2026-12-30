@@ -14,3 +14,10 @@ pidanchat.exe
 .idea/
 .DS_Store
 tmp/
+
+# pidandoc and Starlight build artifacts
+/docs/.astro/
+/docs/public/openapi.json
+/docs/public/favicon.svg
+/docs/src/content/docs/*.md
+!/docs/src/content/docs/index.md

@@ -4,6 +4,13 @@
 !main.go
 !internal/**
 !migrations/**
+!tools/pidandoc/*.go
+!docs/*.md
+!docs/*.mjs
+!docs/package.json
+!docs/pnpm-*.yaml
+!docs/src/content.config.ts
+!docs/src/content/docs/index.md
 !frontend/**
 frontend/node_modules
 frontend/build
