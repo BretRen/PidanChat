@@ -7,16 +7,35 @@ A lightweight, self-hosted, Slack-like chat website
 - Backup #1 (Push only): [Pdnode Chat](https://git.pdnode.com/Pdnode/PidanChat)
 - Backup #2 (Push only): [GitHub](https://github.com/bretren/PidanChat)
 
-**I’m not really sure how to check for this project on other platforms.**
+**I won't check this project on other platforms.**''
+
+## Lower your expectations!
+This is just a product developed by a teenage developer; it’s not a usable product at all. I mean give it a try, but, at least for now, it’s not ready for use.
+
+### Perhaps these products are a better fit for you.
+- **If you need a Discord alternative** [Fluxer](https://fluxer.com/)
+- **If you need a Slack alternative** [Zulip](https://zulip.com/)
 
 ## Roadmap
 See `ROADMAP.md`
 
 ## How to use?
+### CI/CD
 Since Bugstage lacks CI/CD, I had an AI build one for me: https://pidanchat-cicd.pidanbret.com/
 It’s pure "vibecoding," so I’m not expecting much, as long as it gets the job done for my needs, that’s enough.
 - Source Code: https://git.pidanbret.com/pidanchat/cicd
   
+### Pidanlint
+A side project, made by AI too! I just want a small tool that check project mistake. Check it in `tools/pidanlint`
+
+### Pidandoc
+A side project again, made by AI again! I just want a api docs that I can read, because I often forgot the API and I need check the source code when develop frontend. Check it in `tools/pidandoc`
+
+### For AI Projects
+Lower your expectations! They were created solely to facilitate development. No guarantees are made regarding their security or usability.
+> Honestly, I haven’t even looked at their source code, it’s entirely a product of "vibe coding."
+
+### Chat
 You can run it based on the following
 
 Alternatively, download the corresponding binary file from https://git.pidanbret.com/pidanchat/pidanchat/releases and grant it execution permissions.
