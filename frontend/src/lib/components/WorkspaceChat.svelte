@@ -50,7 +50,6 @@
 		hasMore
 	}: Props = $props();
 	let openChannelSetting = $state(false);
-	const canManage = $derived(workspace.permissions.includes('channels.manage'));
 	let browsing = $state(false);
 	let pendingId = $state('');
 	let membershipError = $state('');
@@ -160,11 +159,11 @@
 	{#key activeChannel.id}
 		<ChannelSettings
 			channel={activeChannel}
-			{canManage}
+			{workspace}
 			changing={!!pendingId}
 			{membershipError}
 			onMembership={setChannelMembership}
-			workspaceId={workspace.id}
+			currentUserId={user?.id ?? pb.authStore.record?.id}
 			token={pb.authStore.token}
 			open={openChannelSetting}
 			onClose={() => {

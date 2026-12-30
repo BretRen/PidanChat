@@ -2,32 +2,36 @@
 	import { untrack } from 'svelte';
 	import { apiErrorMessage } from '#lib/errors.ts';
 	import { toast } from '#lib/toast.svelte.ts';
-	import type { ChatChannel } from '#lib/type.ts';
+	import ChannelMembers from './ChannelMembers.svelte';
+	import type { ChatChannel, Workspace } from '#lib/type.ts';
 	import { invalidate } from '$app/navigation';
 	import FormModal from './FormModal.svelte';
 	import DeleteChannelModal from './DeleteChannelModal.svelte';
 
 	let {
 		channel,
-		canManage,
+		workspace,
 		changing,
 		membershipError,
 		onMembership,
 		token,
-		workspaceId,
+		currentUserId,
 		onClose,
 		open
 	}: {
 		channel: ChatChannel;
-		canManage: boolean;
+		workspace: Workspace;
 		changing: boolean;
 		membershipError: string;
 		onMembership: (id: string, joined: boolean) => Promise<void>;
-		workspaceId: string;
+		currentUserId?: string;
 		token: string;
 		onClose: () => void;
 		open: boolean;
 	} = $props();
+	const workspaceId = $derived(workspace.id);
+	const canManage = $derived(workspace.permissions.includes('channels.manage'));
+	let managingMembers = $state(false);
 	let newChannelName = $state(untrack(() => channel.name));
 	let newChannelDescription = $state(untrack(() => channel.description));
 
@@ -74,9 +78,9 @@
 		}
 	}
 
-	type Tab = 'About' | 'Settings';
+	type Tab = 'About' | 'Members' | 'Settings';
 
-	const tabs: Tab[] = $derived(canManage ? ['About', 'Settings'] : ['About']);
+	const tabs: Tab[] = $derived(canManage ? ['About', 'Members', 'Settings'] : ['About', 'Members']);
 	let tab = $state<Tab>('About');
 
 	$effect(() => {
@@ -99,9 +103,9 @@
 	submitText="Save"
 	cancelText={canManage && tab === 'Settings' ? 'Cancel' : 'Close'}
 	{onClose}
-	submitting={submitting || changing}
+	submitting={submitting || changing || managingMembers}
 	submitDisabled={!canSubmit}
-	errorMessage={membershipError || errorMessage}
+	errorMessage={tab === 'About' ? membershipError : tab === 'Settings' ? errorMessage : ''}
 	onSubmit={canManage && tab === 'Settings' ? submit : undefined}
 	boxClass="h-[80dvh] max-h-125 w-[calc(100%-1.5rem)] max-w-2xl"
 >
@@ -113,7 +117,7 @@
 			<button
 				type="button"
 				class="flex shrink-0 items-center gap-2 border-b-2 border-transparent px-2 py-3 text-sm font-medium text-base-content/65 hover:text-base-content aria-pressed:border-primary aria-pressed:text-primary sm:px-3"
-				disabled={submitting || changing}
+				disabled={submitting || changing || managingMembers}
 				aria-pressed={tab === item}
 				onclick={() => (tab = item)}
 			>
@@ -122,7 +126,7 @@
 		{/each}
 	</nav>
 
-	{#if tab === 'About' || !canManage}
+	{#if tab === 'About'}
 		<div class="space-y-2 px-1">
 			<h4 class="text-lg font-semibold wrap-anywhere">#{channel.name}</h4>
 			<p class="text-sm wrap-anywhere whitespace-pre-wrap text-base-content/70">
@@ -147,7 +151,11 @@
 				{channel.joined ? 'Leave Channel' : 'Join Channel'}
 			</button>
 		</div>
-	{:else}
+	{:else if tab === 'Members'}
+		{#if open}
+			<ChannelMembers {workspace} {channel} {currentUserId} {token} bind:busy={managingMembers} />
+		{/if}
+	{:else if canManage}
 		<label class="fieldset">
 			<span class="fieldset-legend">Channel Name</span>
 			<input
