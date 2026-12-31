@@ -133,6 +133,7 @@ func Register(r *router.Router[*event]) {
 	channel := channels.Group("/{channel}")
 	channel.PATCH("", scope("", updateChannel))
 	channel.DELETE("", scope("", deleteChannel))
+	channel.POST("/read", scope("", markRead))
 
 	// Channel membership
 	channel.PUT("/membership", scope("", joinChannel))

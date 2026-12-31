@@ -548,3 +548,48 @@ func countChannelManagers(a app, channelID string) (int64, error) {
 		"role":       channelRoleManager,
 	})
 }
+
+func markRead(a app, e *event, m actor) (result, error) {
+	c := e.Request.PathValue("channel")
+
+	var b struct {
+		MessageID string `json:"message_id"`
+	}
+	if err := body(e, &b); err != nil {
+		return result{}, err
+	}
+	if b.MessageID == "" {
+		return result{}, fail(422, "Message ID is required.")
+	}
+
+	if _, err := findChannel(a, m.Workspace.ID, c); err != nil {
+		return result{}, err
+	}
+
+	channelMember, err := a.FindFirstRecordByFilter(
+		"channel_members",
+		"channel_id={:c} && user_id={:u}",
+		params{"c": c, "u": e.Auth.Id},
+	)
+	if err != nil {
+		return result{}, found(err)
+	}
+
+	message, err := findMessage(a, c, b.MessageID)
+	if err != nil {
+		return result{}, err
+	}
+
+	messageCreatedAt := message.GetDateTime("created_at")
+	lastReadMessageAt := channelMember.GetDateTime("last_read_message_at")
+	// first time know that string can compare with another string in Go
+	// Check if the message already read or not
+	if messageCreatedAt.Before(lastReadMessageAt) || messageCreatedAt.Equal(lastReadMessageAt) && message.Id <= channelMember.GetString("last_read_id") {
+		return result{code: 204}, nil
+	}
+
+	channelMember.Set("last_read_id", message.Id)
+	channelMember.Set("last_read_message_at", messageCreatedAt)
+
+	return result{code: 204}, a.Save(channelMember)
+}
