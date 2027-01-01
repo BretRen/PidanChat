@@ -1,6 +1,9 @@
+import sys
 from typing import cast
 
 import httpx
+
+from pidancli.types import ConfigError
 
 JSONValue = str | int | float | bool | None | list["JSONValue"] | dict[str, "JSONValue"]
 
@@ -46,3 +49,19 @@ def api_error_message(response: httpx.Response) -> str:
     return (
         response_error_message(body) or f"Request failed (HTTP {response.status_code})."
     )
+
+
+from collections.abc import Callable
+from functools import wraps
+
+
+def catch_app_errors[**P, R](func: Callable[P, R]) -> Callable[P, R | None]:
+    @wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R | None:
+        try:
+            return func(*args, **kwargs)
+        except ConfigError as e:
+            print(f"An error occurred while reading the configuration file: {e}")
+            sys.exit(1)
+
+    return wrapper

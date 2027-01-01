@@ -1,8 +1,7 @@
 import json
 import os
-import pathlib
 import sys
-from typing import TypedDict, cast
+from typing import cast
 
 import questionary
 import typer
@@ -10,28 +9,18 @@ from platformdirs import user_config_path
 from rich import print
 from rich.console import Console
 
+from pidancli.errors import catch_app_errors
 from pidancli.pocketbase import login_pocketbase, refresh_auth
+from pidancli.types import AuthRecord, ConfigError, JSONValue
 from pidancli.utils import check_health, extract_base_url
 
 app = typer.Typer(help="CLI tool for initializing and authenticating with PidanChat.")
 
 console = Console()
 
-type JSONValue = (
-    str | int | float | bool | None | list[JSONValue] | dict[str, JSONValue]
-)
 
 config_dir = user_config_path(appname="pidanchat-cli", ensure_exists=True)
 config_file = config_dir / "config.json"
-
-
-class AuthRecord(TypedDict):
-    id: str
-    email: str
-    name: str
-    verified: bool
-    collectionId: str
-    collectionName: str
 
 
 class Config:
@@ -56,12 +45,21 @@ class Config:
 
     @staticmethod
     def load() -> JSONValue:
-        if not pathlib.Path.is_file(config_file):
+        try:
+            return cast(
+                JSONValue,
+                json.loads(config_file.read_text(encoding="utf-8")),
+            )
+        except FileNotFoundError:
             return None
-        return cast(
-            JSONValue,
-            json.loads(config_file.read_text(encoding="utf-8")),
-        )
+        except (json.JSONDecodeError, UnicodeDecodeError, KeyError) as e:
+            raise ConfigError("Invalid configuration file.") from e
+        except PermissionError as e:
+            raise ConfigError(
+                "Failed to open configuration file: access is denied."
+            ) from e
+        except OSError as e:
+            raise ConfigError("Failed to open configuration file") from e
 
     @staticmethod
     def get_value(data: JSONValue, key: str) -> JSONValue | None:
@@ -170,27 +168,21 @@ def whoami():
 
     auth_record = cast(AuthRecord, cast(object, auth_record))
 
-    try:
-        status = (
-            "[green]Verified[/green]"
-            if auth_record["verified"]
-            else "[yellow]Unverified[/yellow]"
-        )
+    status = (
+        "[green]Verified[/green]"
+        if auth_record["verified"]
+        else "[yellow]Unverified[/yellow]"
+    )
 
-        # The space is intentional, I think it looks quite good.
-        print(
-            f"""
-            [dim]Id:[/dim]           [cyan]{auth_record["id"]}[/cyan]
-            [dim]Name:[/dim]         [bold]{auth_record["name"]}[/bold]
-            [dim]Email:[/dim]        [underline blue]{auth_record["email"]}[/underline blue]
-            [dim]Email Status:[/dim] {status}
-        """
-        )
-    except KeyError as e:
-        print(
-            f"[bold red]Error:[/bold red] Your configuration file is likely corrupted because the key {e} does not exist."
-        )
-        raise typer.Abort()
+    # The space is intentional, I think it looks quite good.
+    print(
+        f"""
+        [dim]Id:[/dim]           [cyan]{auth_record["id"]}[/cyan]
+        [dim]Name:[/dim]         [bold]{auth_record["name"]}[/bold]
+        [dim]Email:[/dim]        [underline blue]{auth_record["email"]}[/underline blue]
+        [dim]Email Status:[/dim] {status}
+    """
+    )
 
 
 @app.command()
@@ -250,45 +242,58 @@ def reset():
 
 
 @app.command()
-def status():
-    try:
-        cfg = Config.load()
-        message: str = ""
-        raw_url = Config.get_value(cfg, "base_url")
-        base_url: str | None = raw_url if isinstance(raw_url, str) and raw_url else None
+def status() -> None:
+    cfg = Config.load()
+    messages: list[str] = []
 
-        raw_token = Config.get_value(cfg, "token")
-        token: str | None = (
-            raw_token if isinstance(raw_token, str) and raw_token else None
+    raw_url = Config.get_value(cfg, "base_url")
+    base_url = raw_url if isinstance(raw_url, str) and raw_url else None
+
+    raw_token = Config.get_value(cfg, "token")
+    token = raw_token if isinstance(raw_token, str) and raw_token else None
+
+    # Server status
+    online = False
+    if base_url is not None:
+        online, _ = check_health(base_url)
+        if online:
+            messages.append("[dim]Server Status:[/dim] [green]Online[/green]")
+        else:
+            messages.append("[dim]Server Status:[/dim] [red]Offline[/red]")
+            messages.append(
+                "[blue]Tip:[/blue] Check your connection or run [bold]init[/bold] to reset the base URL."
+            )
+    else:
+        messages.append("[dim]Server Status:[/dim] [yellow]Unknown[/yellow]")
+        messages.append(
+            "[blue]Tip:[/blue] Run [bold]init[/bold] to configure the base URL."
         )
 
-        if base_url is not None:
-            ok, _ = check_health(base_url)
-            if not ok:
-                message += "[dim]Server Status:[/dim] [red]Unhealthy[/red]\n[blue]Tip:[/blue] It means your base URL isn't working, use init command to init to reset it.\n"
-            else:
-                message += "[dim]Server Status:[/dim] [green]Health[/green]\n"
+    # Credentials
+    if token is not None:
+        messages.append("[dim]Credentials:[/dim] [green]Saved[/green]")
+    else:
+        messages.append("[dim]Credentials:[/dim] [yellow]Not logged in[/yellow]")
+        messages.append("[blue]Tip:[/blue] Run [bold]login[/bold] to sign in.")
+
+    # Session status
+    if online and token is not None and base_url is not None:
+        valid, _ = refresh_auth(base_url, token)
+        if valid:
+            messages.append("[dim]Session Status:[/dim] [green]Valid[/green]")
         else:
-            message += "[dim]Base URL:[/dim] [yellow]Not init yet[/yellow]\n[blue]Tip:[/blue] It means you aren't init yet, use the init command to init to init.\n"
+            messages.append("[dim]Session Status:[/dim] [red]Error[/red]")
+            messages.append(
+                "[blue]Tip:[/blue] Unable to refresh your session. Try running [bold]login[/bold] again."
+            )
+    else:
+        messages.append("[dim]Session Status:[/dim] [yellow]Unknown[/yellow]")
 
-        if token is not None:
-            message += "[dim]Login Status:[/dim] [green]Logged in[/green]\n"
-        else:
-            message += "[dim]Login Status:[/dim] [yellow]Not logged in[/yellow]\n[blue]Tip:[/blue] It means you aren't login yet, use the login command to login\n"
-
-        if token is not None and base_url is not None:
-            ok, _ = refresh_auth(base_url, token)
-            if not ok:
-                message += "[dim]Session Status:[/dim] [red]Error[/red]\n[blue]Tip:[/blue] It means your session no longer working, use the login command to re-login\n"
-            else:
-                message += "[dim]Session Status:[/dim] [green]Good[/green]\n"
-
-        print(message)
-    except json.JSONDecodeError:
-        print(
-            "[red]Error:[/red] Your configuration file is corrupted, reset it using the `config reset` command."
-        )
+    print("\n".join(messages))
 
 
+# So smart to use this thing
+# Actually its my first time write decorator
+@catch_app_errors
 def main():
     app()
