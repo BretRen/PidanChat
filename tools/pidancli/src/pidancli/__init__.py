@@ -2,10 +2,8 @@ import json
 import os
 import pathlib
 import sys
-from tomllib import load
-from typing import cast
+from typing import TypedDict, cast
 
-import httpx
 import questionary
 import typer
 from platformdirs import user_config_path
@@ -15,8 +13,7 @@ from rich.console import Console
 from pidancli.pocketbase import login_pocketbase
 from pidancli.utils import check_health, extract_base_url
 
-app = typer.Typer()
-
+app = typer.Typer(help="CLI tool for initializing and authenticating with PidanChat.")
 
 console = Console()
 
@@ -28,8 +25,18 @@ config_dir = user_config_path(appname="pidanchat-cli", ensure_exists=True)
 config_file = config_dir / "config.json"
 
 
+class AuthRecord(TypedDict):
+    id: str
+    email: str
+    name: str
+    verified: bool
+    collectionId: str
+    collectionName: str
+
+
 class Config:
-    def save(self, config: dict[str, object]):
+    @staticmethod
+    def save(config: dict[str, object]):
 
         if sys.platform != "win32":
             config_dir.chmod(0o700)
@@ -47,7 +54,8 @@ class Config:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 _ = f.write(text)
 
-    def load(self) -> JSONValue:
+    @staticmethod
+    def load() -> JSONValue:
         if not pathlib.Path.is_file(config_file):
             return None
         return cast(
@@ -62,10 +70,9 @@ class Config:
         return data.get(key)
 
 
-@app.command()
+@app.command(help="Log in with email and password and save the token.")
 def login():
-    config = Config()
-    base_url = Config.get_value(config.load(), "base_url")
+    base_url = Config.get_value(Config.load(), "base_url")
     if not isinstance(base_url, str) or not base_url:
         print("Please initialize using `init` first.")
         raise typer.Abort()
@@ -110,17 +117,17 @@ def login():
         raw_name = record.get("name") if record is not None else None
         name = raw_name if isinstance(raw_name, str) else None
 
-        loaded = config.load()
+        loaded = Config.load()
         current: dict[str, JSONValue] = (  # euhhh hate type checking
             cast(dict[str, JSONValue], loaded) if isinstance(loaded, dict) else {}
         )
-        config.save({**current, "token": result["token"]})
+        Config.save({**current, "token": result["token"], "auth": result["record"]})
 
         print(f"[green]Logged in as {name}[/green]")
         return
 
 
-@app.command()
+@app.command(help="Initialize CLI")
 def init():
     print("Go to any page on PidanChat, copy the URL above, and paste it here.")
     url = cast(str | None, questionary.text("Base url:").ask())
@@ -144,9 +151,57 @@ def init():
     print("[green]Done![/green]")
 
 
-@app.command()
+@app.command(help="Get Version Number and About")
 def version():
-    print("PidanCLI v0.1.0")
+    print("PidanCLI v0.1.0\nDeveloped by Pidan")
+
+
+@app.command()
+def whoami():
+    base_url = Config.get_value(Config.load(), "base_url")
+    if not isinstance(base_url, str) or not base_url:
+        print("Please initialize using `init` first.")
+        raise typer.Abort()
+
+    auth_record = Config.get_value(Config.load(), "auth")
+    if not isinstance(auth_record, dict) or not auth_record:
+        print("Please login first.")
+        raise typer.Abort()
+
+    auth_record = cast(AuthRecord, cast(object, auth_record))
+
+    try:
+        status = (
+            "[green]Verified[/green]"
+            if auth_record["verified"]
+            else "[yellow]Unverified[/yellow]"
+        )
+
+        # The space is intentional, I think it looks quite good.
+        print(
+            f"""
+            [dim]Id:[/dim]           [cyan]{auth_record["id"]}[/cyan]
+            [dim]Name:[/dim]         [bold]{auth_record["name"]}[/bold]
+            [dim]Email:[/dim]        [underline blue]{auth_record["email"]}[/underline blue]
+            [dim]Email Status:[/dim] {status}
+        """
+        )
+    except KeyError as e:
+        print(
+            f"[bold red]Error:[/bold red] Your configuration file is likely corrupted because the key {e} does not exist."
+        )
+        raise typer.Abort()
+
+
+@app.command()
+def logout():
+    loaded = Config.load()
+    current: dict[str, JSONValue] = (  # euhhh hate type checking
+        cast(dict[str, JSONValue], loaded) if isinstance(loaded, dict) else {}
+    )
+
+    Config.save({**current, "auth": None, "token": None})
+    print("[green]Done[/green]")
 
 
 def main():
