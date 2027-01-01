@@ -6,9 +6,14 @@ import httpx
 def extract_base_url(raw_url: str) -> str:
     raw_url = raw_url.strip()
     if not raw_url.startswith(("http://", "https://")):
-        raw_url = f"http://{raw_url}"
+        is_local = any(h in raw_url.lower() for h in ("localhost", "127.0.0.1"))
+        if is_local:
+            raw_url = f"http://{raw_url}"
+        else:
+            raw_url = f"https://{raw_url}"
 
     parsed = urlparse(raw_url)
+
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
