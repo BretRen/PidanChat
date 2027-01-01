@@ -10,6 +10,7 @@
 		editing,
 		saving,
 		onEdit,
+		onUnread,
 		onDelete,
 		onSave,
 		onCancel
@@ -20,6 +21,7 @@
 		editing: boolean;
 		saving: boolean;
 		onEdit: () => void;
+		onUnread?: () => void;
 		onDelete: () => void;
 		onSave: (content: string) => void;
 		onCancel: () => void;
@@ -74,6 +76,15 @@
 	</div>
 
 	{#if !message.deletedAt}
-		<MessageMenu {message} {canEdit} {canDelete} {editing} {saving} {onEdit} {onDelete} />
+		<MessageMenu
+			{message}
+			{canEdit}
+			{canDelete}
+			{editing}
+			{saving}
+			{onEdit}
+			{onDelete}
+			{onUnread}
+		/>
 	{/if}
 </article>

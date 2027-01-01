@@ -51,6 +51,7 @@
 		hasMore
 	}: Props = $props();
 	let openChannelSetting = $state(false);
+	let messageList: ReturnType<typeof MessageList>;
 	let browsing = $state(false);
 	let deletion = $state<ChatChannel>();
 	let pendingId = $state('');
@@ -102,6 +103,7 @@
 	class="workspace-chat grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] bg-base-100 md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-1"
 >
 	<WorkspaceSidebar
+		onAllRead={() => messageList.clearUnread()}
 		{workspace}
 		{user}
 		{channels}
@@ -123,6 +125,7 @@
 			}}
 		/>
 		<MessageList
+			bind:this={messageList}
 			{workspace}
 			{user}
 			{activeChannel}

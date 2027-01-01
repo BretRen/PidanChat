@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Ellipsis, Copy, Pencil, Trash } from '@lucide/svelte';
+	import { Ellipsis, Copy, Pencil, Trash, Mail } from '@lucide/svelte';
 	import type { Message } from '#lib/type.ts';
 	let {
 		message,
@@ -8,6 +8,7 @@
 		editing,
 		saving,
 		onEdit,
+		onUnread,
 		onDelete
 	}: {
 		message: Message;
@@ -16,6 +17,7 @@
 		editing: boolean;
 		saving: boolean;
 		onEdit: () => void;
+		onUnread?: () => void;
 		onDelete: () => void;
 	} = $props();
 	const menuId = $derived(`message-actions-${message.id}`);
@@ -44,6 +46,11 @@
 	>
 		<Copy size={16} /> Copy message
 	</button>
+	{#if onUnread}
+		<button type="button" popovertarget={menuId} popovertargetaction="hide" onclick={onUnread}>
+			<Mail size={16} /> Mark as unread
+		</button>
+	{/if}
 	{#if canEdit}
 		<button
 			disabled={saving || editing}

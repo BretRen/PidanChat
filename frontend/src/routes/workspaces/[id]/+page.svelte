@@ -57,6 +57,47 @@
 	const workspaceId = $derived(chat?.workspace.id);
 	const authToken = $derived(chat?.token);
 
+	// Keep counts server-authoritative: deletes and reads on other devices can lower them.
+	$effect(() => {
+		const id = workspaceId;
+		if (!id || !authToken) return;
+		let stopped = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		function refreshCounts() {
+			if (stopped || document.hidden || timer !== undefined) return;
+			timer = setTimeout(() => {
+				timer = undefined;
+				void invalidate(`/api/v1/workspaces/${id}/channels`);
+			}, 300);
+		}
+		const events = pb
+			.collection('messages')
+			.subscribe<RealtimeMessage>(
+				'*',
+				({ action, record }) => {
+					if (action !== 'update' || record.deleted_at) refreshCounts();
+				},
+				{
+					filter: pb.filter('channel_id.workspace_id = {:id}', { id }),
+					fields: 'id,channel_id,deleted_at'
+				}
+			)
+			.catch(() => undefined);
+		const reconnect = pb.realtime.subscribe('PB_CONNECT', refreshCounts).catch(() => undefined);
+		const fallback = setInterval(refreshCounts, 30000);
+		document.addEventListener('visibilitychange', refreshCounts);
+		window.addEventListener('focus', refreshCounts);
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+			clearInterval(fallback);
+			document.removeEventListener('visibilitychange', refreshCounts);
+			window.removeEventListener('focus', refreshCounts);
+			void events.then((off) => off?.());
+			void reconnect.then((off) => off?.());
+		};
+	});
+
 	$effect(() => {
 		const channelId = currentChannelId;
 		const token = authToken;

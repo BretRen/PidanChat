@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { invalidate } from '$app/navigation';
 	import Compass from '@lucide/svelte/icons/compass';
 	import type { Workspace, ChatChannel, User, Message } from '#lib/type.ts';
 	import { apiErrorMessage } from '#lib/errors.ts';
@@ -37,6 +38,196 @@
 		browse: () => void;
 	} = $props();
 	let log: HTMLDivElement;
+	const latestId = $derived(messages.findLast((m) => !m.deletedAt)?.id);
+	const joinedChannelId = $derived(activeChannel?.joined ? activeChannel.id : undefined);
+	const historyChannelId = $derived(messages.at(-1)?.channelId);
+	// Freeze the boundary for this visit, even after /read refreshes the sidebar.
+	let entryUnreadId = $derived(
+		joinedChannelId ? untrack(() => activeChannel?.firstUnreadId ?? null) : null
+	);
+	const dividerId = $derived.by(() => {
+		if (!entryUnreadId || joinedChannelId !== historyChannelId) return;
+		const start = messages.findIndex((m) => m.id === entryUnreadId);
+		// The boundary can still be on an older page. Don't guess from unreadCount.
+		if (start < 0) return;
+		for (let i = start; i < messages.length; i++) {
+			const message = messages[i];
+			if (!message.deletedAt && message.sender.id !== user?.id) return message.id;
+		}
+	});
+	let divider = $state<HTMLDivElement>();
+	let seenBoundary = $state<string>();
+	let manualChannel = $state<string>();
+	let jumping = $state(false);
+	let savingRead = $state(false);
+	let acknowledged = '';
+	const held = $derived(!!joinedChannelId && manualChannel === joinedChannelId);
+	const waiting = $derived(
+		!!entryUnreadId && seenBoundary !== entryUnreadId && (hasMore || !!dividerId)
+	);
+	const expected = $derived(activeChannel?.lastReadId);
+
+	$effect(() => {
+		if (!joinedChannelId) return;
+		return () => {
+			seenBoundary = manualChannel = undefined;
+			acknowledged = '';
+		};
+	});
+
+	$effect(() => {
+		const boundary = entryUnreadId;
+		if (!divider || !boundary || held) return;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				if (entry.isIntersecting && entry.target === divider) seenBoundary = boundary;
+			},
+			{ root: log }
+		);
+		observer.observe(divider);
+		return () => observer.disconnect();
+	});
+
+	export function clearUnread() {
+		manualChannel = undefined;
+		entryUnreadId = null;
+	}
+
+	async function jumpToUnread() {
+		const channel = joinedChannelId;
+		const boundary = entryUnreadId;
+		if (!channel || !boundary || jumping) return;
+		jumping = true;
+		try {
+			while (!dividerId && hasMore && loadOlder && !loadingOlder) {
+				const first = messages[0]?.id;
+				await loadOlder();
+				await tick();
+				if (channel !== joinedChannelId || boundary !== entryUnreadId || first === messages[0]?.id)
+					return;
+			}
+			await tick();
+			if (channel === joinedChannelId && boundary === entryUnreadId) {
+				divider?.scrollIntoView({ block: 'start' });
+			}
+		} finally {
+			jumping = false;
+		}
+	}
+
+	async function changeRead(id: string | undefined, unread: boolean) {
+		const channel = joinedChannelId;
+		if (!channel || !id || savingRead) return;
+		savingRead = true;
+		const list = `/api/v1/workspaces/${workspace.id}/channels`;
+		try {
+			const res = await fetch(`${list}/${channel}/${unread ? 'unread' : 'read'}`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${pb.authStore.token}`
+				},
+				body: JSON.stringify({ message_id: id })
+			});
+			if (!res.ok) throw new Error(await apiErrorMessage(res));
+			if (channel === joinedChannelId) {
+				if (unread) {
+					manualChannel = channel;
+					entryUnreadId = id;
+					seenBoundary = undefined;
+				} else clearUnread();
+			}
+			await invalidate(list);
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Could not update read status.');
+		} finally {
+			savingRead = false;
+		}
+	}
+
+	$effect(() => {
+		const channelId = joinedChannelId;
+		const id = latestId;
+		if (
+			!ready ||
+			!channelId ||
+			!id ||
+			historyChannelId !== channelId ||
+			held ||
+			waiting ||
+			jumping ||
+			savingRead
+		)
+			return;
+		const cursor = expected;
+		if (cursor === id) return;
+		const list = `/api/v1/workspaces/${workspace.id}/channels`;
+		const url = `${list}/${channelId}/read`;
+		const key = `${url}/${id}`;
+		if (acknowledged === key) return;
+		let timer: ReturnType<typeof setTimeout>;
+		let pending = false;
+		let disposed = false;
+
+		function viewingLatest() {
+			return (
+				!document.hidden &&
+				document.hasFocus() &&
+				log?.clientHeight > 0 &&
+				log.scrollHeight - log.scrollTop - log.clientHeight <= 2
+			);
+		}
+
+		async function markRead() {
+			if (disposed || pending || acknowledged === key || !viewingLatest()) return;
+			pending = true;
+			try {
+				const response = await fetch(url, {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						Authorization: `Bearer ${pb.authStore.token}`
+					},
+					body: JSON.stringify({ message_id: id, expected_read_id: cursor })
+				});
+				if (response.status === 409) {
+					await invalidate(list);
+					return;
+				}
+				if (!response.ok) {
+					if (!disposed) toast.error(await apiErrorMessage(response));
+					return;
+				}
+				if (!disposed) acknowledged = key;
+				await invalidate(list);
+			} catch {
+				if (!disposed) toast.error('Could not sync read status.');
+			} finally {
+				pending = false;
+			}
+		}
+
+		function schedule() {
+			clearTimeout(timer);
+			if (viewingLatest()) timer = setTimeout(markRead, 500);
+		}
+
+		const events = new AbortController();
+		const { signal } = events;
+		log.addEventListener('scroll', schedule, { signal });
+		window.addEventListener('focus', schedule, { signal });
+		window.addEventListener('blur', schedule, { signal });
+		document.addEventListener('visibilitychange', schedule, { signal });
+		const observer = new ResizeObserver(schedule);
+		observer.observe(log);
+		schedule();
+		return () => {
+			disposed = true;
+			clearTimeout(timer);
+			events.abort();
+			observer.disconnect();
+		};
+	});
 
 	$effect.pre(() => {
 		const first = messages[0]?.id;
@@ -111,6 +302,24 @@
 	}
 </script>
 
+{#if ready && (waiting || held || jumping)}
+	<div class="flex shrink-0 items-center justify-between gap-2 bg-primary/10 px-4 py-1 text-sm">
+		<button
+			class="btn btn-ghost text-primary btn-sm"
+			disabled={jumping || loadingOlder || savingRead}
+			onclick={jumpToUnread}
+		>
+			{jumping ? 'Loading…' : 'Jump to unread'}
+		</button>
+		<button
+			class="btn btn-ghost btn-sm"
+			disabled={savingRead || jumping || !latestId}
+			onclick={() => changeRead(latestId, false)}
+		>
+			Mark as read
+		</button>
+	</div>
+{/if}
 <div
 	role="log"
 	aria-label="Messages"
@@ -162,10 +371,24 @@
 			!message.deletedAt &&
 			(message.sender.id === user?.id || workspace.permissions.includes('messages.manage'))}
 
+		{#if message.id === dividerId}
+			<div
+				bind:this={divider}
+				class="my-2 flex shrink-0 items-center gap-2 text-xs font-semibold text-error"
+			>
+				<span class="h-px flex-1 bg-error/60"></span>
+				New<span class="sr-only"> messages</span>
+			</div>
+		{/if}
 		<MessageItem
 			{message}
 			{canEdit}
 			{canDelete}
+			onUnread={activeChannel?.joined &&
+			message.sender.id !== user?.id &&
+			message.createdAt >= activeChannel.joinedAt
+				? () => changeRead(message.id, true)
+				: undefined}
 			editing={updateMessageId === message.id}
 			saving={!!pendingEdit}
 			onEdit={() => (updateMessageId = message.id)}

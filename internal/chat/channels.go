@@ -18,14 +18,18 @@ const (
 )
 
 type channel struct {
-	ID          string  `json:"id" db:"id"`
-	Name        string  `json:"name" db:"name"`
-	Workspace   string  `json:"workspaceId" db:"workspace_id"`
-	Description *string `json:"description" db:"description"`
-	Created     string  `json:"createdAt" db:"created_at"`
-	Private     bool    `json:"isPrivate" db:"is_private"`
-	Joined      bool    `json:"joined" db:"joined"`
-	MyRole      *string `json:"myRole" db:"my_role"`
+	ID            string  `json:"id" db:"id"`
+	Name          string  `json:"name" db:"name"`
+	Workspace     string  `json:"workspaceId" db:"workspace_id"`
+	Description   *string `json:"description" db:"description"`
+	Created       string  `json:"createdAt" db:"created_at"`
+	Private       bool    `json:"isPrivate" db:"is_private"`
+	Joined        bool    `json:"joined" db:"joined"`
+	MyRole        *string `json:"myRole" db:"my_role"`
+	UnreadCount   int64   `json:"unreadCount" db:"unread_count"`
+	FirstUnreadID *string `json:"firstUnreadId" db:"first_unread_id"`
+	LastReadID    string  `json:"lastReadId" db:"last_read_id"`
+	JoinedAt      string  `json:"joinedAt" db:"joined_at"`
 }
 
 func isChannelManager(a app, channelID, userID string) (bool, error) {
@@ -67,6 +71,15 @@ func canManageChannel(
 func listChannels(a app, e *event, m actor) (result, error) {
 	out := []channel{}
 	canManagePrivate := m.can("channels.private.manage")
+	// Count and divider must use the same visibility and cursor rules.
+	const unread = ` FROM messages x
+		WHERE x.channel_id = c.id AND x.topic_id = ''
+		  AND x.deleted_at = '' AND x.sender_id != cm.user_id
+		  AND x.created_at >= cm.joined_at
+		  AND (x.created_at, x.id) > (
+		      COALESCE(NULLIF(cm.last_read_message_at, ''), cm.joined_at),
+		      COALESCE(cm.last_read_id, '')
+		  )`
 
 	q := a.DB().
 		Select(
@@ -82,6 +95,11 @@ func listChannels(a app, e *event, m actor) (result, error) {
 			"c.is_private",
 			"(cm.id IS NOT NULL) AS joined",
 			"cm.role AS my_role",
+			`COALESCE(cm.last_read_id, '') AS last_read_id`,
+			`COALESCE(cm.joined_at, '') AS joined_at`,
+			`CASE WHEN cm.id IS NULL THEN 0 ELSE (SELECT COUNT(*)`+unread+`) END AS unread_count`,
+			`CASE WHEN cm.id IS NOT NULL THEN (SELECT x.id`+unread+`
+				ORDER BY x.created_at, x.id LIMIT 1) END AS first_unread_id`,
 		).
 		From("channels c").
 		LeftJoin("channel_members cm", dbx.NewExp(
@@ -550,10 +568,19 @@ func countChannelManagers(a app, channelID string) (int64, error) {
 }
 
 func markRead(a app, e *event, m actor) (result, error) {
+	return setReadPosition(a, e, m, false)
+}
+
+func markUnread(a app, e *event, m actor) (result, error) {
+	return setReadPosition(a, e, m, true)
+}
+
+func setReadPosition(a app, e *event, m actor, unread bool) (result, error) {
 	c := e.Request.PathValue("channel")
 
 	var b struct {
-		MessageID string `json:"message_id"`
+		MessageID string  `json:"message_id"`
+		Expected  *string `json:"expected_read_id"`
 	}
 	if err := body(e, &b); err != nil {
 		return result{}, err
@@ -580,16 +607,51 @@ func markRead(a app, e *event, m actor) (result, error) {
 		return result{}, err
 	}
 
-	messageCreatedAt := message.GetDateTime("created_at")
-	lastReadMessageAt := channelMember.GetDateTime("last_read_message_at")
-	// first time know that string can compare with another string in Go
-	// Check if the message already read or not
-	if messageCreatedAt.Before(lastReadMessageAt) || messageCreatedAt.Equal(lastReadMessageAt) && message.Id <= channelMember.GetString("last_read_id") {
-		return result{code: 204}, nil
+	if unread {
+		if message.GetString("sender_id") == e.Auth.Id || message.GetDateTime("created_at").Before(channelMember.GetDateTime("joined_at")) {
+			return result{}, fail(422, "This message cannot be marked unread.")
+		}
+		// The selected message is inclusive. An empty cursor covers the first message.
+		var previous struct {
+			ID      string `db:"id"`
+			Created string `db:"created_at"`
+		}
+		err = a.DB().NewQuery(`SELECT id, created_at FROM messages
+			WHERE channel_id={:c} AND topic_id='' AND (created_at,id)<({:ts},{:id})
+			ORDER BY created_at DESC,id DESC LIMIT 1`).Bind(params{
+			"c": c, "ts": message.GetString("created_at"), "id": message.Id,
+		}).One(&previous)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return result{}, err
+		}
+		_, err = a.DB().NewQuery(`UPDATE channel_members SET last_read_id={:id}, last_read_message_at={:ts}
+			WHERE id={:member}`).Bind(params{"member": channelMember.Id, "id": previous.ID, "ts": previous.Created}).Execute()
+		return result{code: 204}, err
 	}
+	// Do not let a delayed automatic read overwrite a newer manual change.
+	if b.Expected != nil && *b.Expected != channelMember.GetString("last_read_id") {
+		return result{}, fail(409, "Read position changed.")
+	}
+	// Only advance the cursor. Legacy memberships may lack a required role.
+	_, err = a.DB().NewQuery(`
+		UPDATE channel_members SET last_read_id = {:message}, last_read_message_at = {:created}
+		WHERE id = {:member} AND (last_read_message_at, last_read_id) < ({:created}, {:message})
+	`).Bind(params{
+		"member": channelMember.Id, "message": message.Id, "created": message.GetString("created_at"),
+	}).Execute()
+	return result{code: 204}, err
+}
 
-	channelMember.Set("last_read_id", message.Id)
-	channelMember.Set("last_read_message_at", messageCreatedAt)
-
-	return result{code: 204}, a.Save(channelMember)
+func markAllRead(a app, e *event, m actor) (result, error) {
+	_, err := a.DB().NewQuery(`UPDATE channel_members AS cm
+		SET (last_read_message_at, last_read_id) = (
+			SELECT x.created_at, x.id FROM messages x
+			WHERE x.channel_id=cm.channel_id AND x.topic_id='' AND x.deleted_at=''
+			ORDER BY x.created_at DESC, x.id DESC LIMIT 1
+		)
+		WHERE cm.user_id={:u} AND cm.channel_id IN (SELECT id FROM channels WHERE workspace_id={:ws})
+		AND EXISTS (SELECT 1 FROM messages x WHERE x.channel_id=cm.channel_id AND x.topic_id=''
+			AND x.deleted_at='' AND (x.created_at,x.id)>(cm.last_read_message_at,cm.last_read_id))
+	`).Bind(params{"u": e.Auth.Id, "ws": m.Workspace.ID}).Execute()
+	return result{code: 204}, err
 }

@@ -45,10 +45,25 @@ export interface Channel {
 	isPrivate: boolean;
 	joined: boolean;
 	myRole: ChannelRole | null;
+	unreadCount: number;
+	firstUnreadId: string | null;
+	lastReadId: string;
+	joinedAt: string;
 	createdAt: string;
 }
 
-export type ChatChannel = Pick<Channel, 'id' | 'name' | 'joined' | 'myRole' | 'isPrivate'> &
+export type ChatChannel = Pick<
+	Channel,
+	| 'id'
+	| 'name'
+	| 'joined'
+	| 'myRole'
+	| 'isPrivate'
+	| 'unreadCount'
+	| 'firstUnreadId'
+	| 'lastReadId'
+	| 'joinedAt'
+> &
 	Partial<Pick<Channel, 'description'>>;
 
 export interface Message {

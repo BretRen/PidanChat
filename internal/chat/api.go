@@ -128,12 +128,14 @@ func Register(r *router.Router[*event]) {
 	channels := w.Group("/channels")
 	channels.GET("", scope("", listChannels))
 	channels.POST("", scope("", newChannel))
+	channels.POST("/read-all", scope("", markAllRead))
 
 	// Channel
 	channel := channels.Group("/{channel}")
 	channel.PATCH("", scope("", updateChannel))
 	channel.DELETE("", scope("", deleteChannel))
 	channel.POST("/read", scope("", markRead))
+	channel.POST("/unread", scope("", markUnread))
 
 	// Channel membership
 	channel.PUT("/membership", scope("", joinChannel))

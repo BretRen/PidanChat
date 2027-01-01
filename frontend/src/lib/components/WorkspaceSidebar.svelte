@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { ArrowLeft, ChevronDown, Compass, Hash, Lock, Plus } from '@lucide/svelte';
 	import type { Workspace, User, ChatChannel } from '#lib/type.ts';
@@ -17,6 +17,7 @@
 		activeChannel,
 		changing,
 		onSelect,
+		onAllRead,
 		onInvite,
 		browse
 	}: {
@@ -26,6 +27,7 @@
 		activeChannel?: ChatChannel;
 		changing: boolean;
 		onSelect: (id: string) => void;
+		onAllRead: () => void;
 		onInvite?: () => void;
 		browse: () => void;
 	} = $props();
@@ -57,6 +59,27 @@
 			leaveWorkspaceError = 'Could not leave the workspace.';
 		} finally {
 			leaveWorkspaceSubmitting = false;
+		}
+	}
+
+	let markingAll = $state(false);
+	async function markAllRead() {
+		if (markingAll) return;
+		markingAll = true;
+		const id = workspace.id;
+		const list = `/api/v1/workspaces/${id}/channels`;
+		try {
+			const res = await fetch(`${list}/read-all`, {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${pb.authStore.token}` }
+			});
+			if (!res.ok) throw new Error(await apiErrorMessage(res));
+			if (workspace.id === id) onAllRead();
+			await invalidate(list);
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Unable to mark all as read.');
+		} finally {
+			markingAll = false;
 		}
 	}
 
@@ -98,6 +121,16 @@
 			<li class="menu-title">Workspace</li>
 
 			<li><button onclick={() => settings?.open()}>Workspace settings</button></li>
+			<li>
+				<button
+					popovertarget="workspace-menu"
+					popovertargetaction="hide"
+					disabled={markingAll || !joinedChannels.some((c) => c.unreadCount > 0)}
+					onclick={markAllRead}
+				>
+					Mark all as read
+				</button>
+			</li>
 			{#if canCreate}
 				<li><button onclick={() => settings?.open('Channels')}>Create channel</button></li>
 			{/if}
@@ -149,7 +182,13 @@
 			>
 				<Icon size={16} class="shrink-0 opacity-80" />
 				{#if channel.isPrivate}<span class="sr-only">Private channel</span>{/if}
-				<span class="truncate">{channel.name}</span>
+				<span class="truncate" class:font-bold={channel.unreadCount > 0}>{channel.name}</span>
+				{#if channel.unreadCount > 0}
+					<span class="ml-auto badge shrink-0 badge-sm tabular-nums badge-primary">
+						<span aria-hidden="true">{channel.unreadCount > 99 ? '99+' : channel.unreadCount}</span>
+						<span class="sr-only">{channel.unreadCount} unread messages</span>
+					</span>
+				{/if}
 			</button>
 		{/each}
 	</nav>
