@@ -267,10 +267,10 @@ def status():
             message += "[dim]Server Status:[/dim] [green]Health[/green]\n"
 
     else:
-        message += "[dim]Base URL:[dim] [yellow]Not init yet[/yellow]\n"
+        message += "[dim]Base URL:[/dim] [yellow]Not init yet[/yellow]\n"
 
     if token is not None:
-        message += "[dim]Login Status:[dim] [green]Logged in[/green]\n  "
+        message += "[dim]Login Status:[/dim] [green]Logged in[/green]\n"
 
     if token is not None and base_url is not None:
         ok, _ = refresh_auth(base_url, token)
