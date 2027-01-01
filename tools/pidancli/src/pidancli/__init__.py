@@ -251,35 +251,43 @@ def reset():
 
 @app.command()
 def status():
-    cfg = Config.load()
-    message: str = ""
-    raw_url = Config.get_value(cfg, "base_url")
-    base_url: str | None = raw_url if isinstance(raw_url, str) and raw_url else None
+    try:
+        cfg = Config.load()
+        message: str = ""
+        raw_url = Config.get_value(cfg, "base_url")
+        base_url: str | None = raw_url if isinstance(raw_url, str) and raw_url else None
 
-    raw_token = Config.get_value(cfg, "token")
-    token: str | None = raw_token if isinstance(raw_token, str) and raw_token else None
+        raw_token = Config.get_value(cfg, "token")
+        token: str | None = (
+            raw_token if isinstance(raw_token, str) and raw_token else None
+        )
 
-    if base_url is not None:
-        ok, _ = check_health(base_url)
-        if not ok:
-            message += "[dim]Server Status:[/dim] [red]Unhealthy[/red]\n"
+        if base_url is not None:
+            ok, _ = check_health(base_url)
+            if not ok:
+                message += "[dim]Server Status:[/dim] [red]Unhealthy[/red]\n[blue]Tip:[/blue] It means your base URL isn't working, use init command to init to reset it.\n"
+            else:
+                message += "[dim]Server Status:[/dim] [green]Health[/green]\n"
         else:
-            message += "[dim]Server Status:[/dim] [green]Health[/green]\n"
+            message += "[dim]Base URL:[/dim] [yellow]Not init yet[/yellow]\n[blue]Tip:[/blue] It means you aren't init yet, use the init command to init to init.\n"
 
-    else:
-        message += "[dim]Base URL:[/dim] [yellow]Not init yet[/yellow]\n"
-
-    if token is not None:
-        message += "[dim]Login Status:[/dim] [green]Logged in[/green]\n"
-
-    if token is not None and base_url is not None:
-        ok, _ = refresh_auth(base_url, token)
-        if not ok:
-            message += "[dim]Session Status:[/dim] [red]Error[/red]\n"
+        if token is not None:
+            message += "[dim]Login Status:[/dim] [green]Logged in[/green]\n"
         else:
-            message += "[dim]Session Status:[/dim] [green]Good[/green]\n"
+            message += "[dim]Login Status:[/dim] [yellow]Not logged in[/yellow]\n[blue]Tip:[/blue] It means you aren't login yet, use the login command to login\n"
 
-    print(message)
+        if token is not None and base_url is not None:
+            ok, _ = refresh_auth(base_url, token)
+            if not ok:
+                message += "[dim]Session Status:[/dim] [red]Error[/red]\n[blue]Tip:[/blue] It means your session no longer working, use the login command to re-login\n"
+            else:
+                message += "[dim]Session Status:[/dim] [green]Good[/green]\n"
+
+        print(message)
+    except json.JSONDecodeError:
+        print(
+            "[red]Error:[/red] Your configuration file is corrupted, reset it using the `config reset` command."
+        )
 
 
 def main():
