@@ -249,5 +249,38 @@ def reset():
     print("[green]Done[/green]")
 
 
+@app.command()
+def status():
+    cfg = Config.load()
+    message: str = ""
+    raw_url = Config.get_value(cfg, "base_url")
+    base_url: str | None = raw_url if isinstance(raw_url, str) and raw_url else None
+
+    raw_token = Config.get_value(cfg, "token")
+    token: str | None = raw_token if isinstance(raw_token, str) and raw_token else None
+
+    if base_url is not None:
+        ok, _ = check_health(base_url)
+        if not ok:
+            message += "[dim]Server Status:[/dim] [red]Unhealthy[/red]\n"
+        else:
+            message += "[dim]Server Status:[/dim] [green]Health[/green]\n"
+
+    else:
+        message += "[dim]Base URL:[dim] [yellow]Not init yet[/yellow]\n"
+
+    if token is not None:
+        message += "[dim]Login Status:[dim] [green]Logged in[/green]\n  "
+
+    if token is not None and base_url is not None:
+        ok, _ = refresh_auth(base_url, token)
+        if not ok:
+            message += "[dim]Session Status:[/dim] [red]Error[/red]\n"
+        else:
+            message += "[dim]Session Status:[/dim] [green]Good[/green]\n"
+
+    print(message)
+
+
 def main():
     app()
