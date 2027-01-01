@@ -1,0 +1,153 @@
+import json
+import os
+import pathlib
+import sys
+from tomllib import load
+from typing import cast
+
+import httpx
+import questionary
+import typer
+from platformdirs import user_config_path
+from rich import print
+from rich.console import Console
+
+from pidancli.pocketbase import login_pocketbase
+from pidancli.utils import check_health, extract_base_url
+
+app = typer.Typer()
+
+
+console = Console()
+
+type JSONValue = (
+    str | int | float | bool | None | list[JSONValue] | dict[str, JSONValue]
+)
+
+config_dir = user_config_path(appname="pidanchat-cli", ensure_exists=True)
+config_file = config_dir / "config.json"
+
+
+class Config:
+    def save(self, config: dict[str, object]):
+
+        if sys.platform != "win32":
+            config_dir.chmod(0o700)
+
+        text = json.dumps(config, indent=2, ensure_ascii=False)
+
+        if sys.platform == "win32":
+            _ = config_file.write_text(text, encoding="utf-8")
+        else:
+            fd = os.open(
+                config_file,
+                flags=os.O_CREAT | os.O_WRONLY | os.O_TRUNC,  # Flags
+                mode=0o600,
+            )
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                _ = f.write(text)
+
+    def load(self) -> JSONValue:
+        if not pathlib.Path.is_file(config_file):
+            return None
+        return cast(
+            JSONValue,
+            json.loads(config_file.read_text(encoding="utf-8")),
+        )
+
+    @staticmethod
+    def get_value(data: JSONValue, key: str) -> JSONValue | None:
+        if not isinstance(data, dict):
+            return None
+        return data.get(key)
+
+
+@app.command()
+def login():
+    config = Config()
+    base_url = Config.get_value(config.load(), "base_url")
+    if not isinstance(base_url, str) or not base_url:
+        print("Please initialize using `init` first.")
+        raise typer.Abort()
+
+    print(
+        "[red]Never share your account information with anyone! Please ensure that this CLI has not been tampered with by others.[/red]"
+    )
+
+    while True:
+        email = cast(str | None, questionary.text("Email:").ask())
+
+        if email is None:
+            raise typer.Abort()
+
+        password = cast(
+            str | None,
+            questionary.password("Password:").ask(),
+        )
+
+        if password is None:
+            raise typer.Abort()
+
+        if len(password) < 8:
+            print("[yellow]The password must be at least 8 characters long.[/yellow]")
+            continue
+
+        with console.status("Please wait...", spinner="dots"):
+            ok, payload = login_pocketbase(base_url, email, password)
+
+        if not ok:
+            console.print(f"[red]{payload}[/red]")
+            continue
+
+        result = cast(dict[str, object], payload)
+        raw_record = result.get("record")
+        # basedpyright’s type checking is really strict.
+        record: dict[str, object] | None = (
+            cast(dict[str, object], raw_record)
+            if isinstance(raw_record, dict)
+            else None
+        )
+        raw_name = record.get("name") if record is not None else None
+        name = raw_name if isinstance(raw_name, str) else None
+
+        loaded = config.load()
+        current: dict[str, JSONValue] = (  # euhhh hate type checking
+            cast(dict[str, JSONValue], loaded) if isinstance(loaded, dict) else {}
+        )
+        config.save({**current, "token": result["token"]})
+
+        print(f"[green]Logged in as {name}[/green]")
+        return
+
+
+@app.command()
+def init():
+    print("Go to any page on PidanChat, copy the URL above, and paste it here.")
+    url = cast(str | None, questionary.text("Base url:").ask())
+    if url is None:
+        raise typer.Abort()
+
+    base_url = extract_base_url(url)
+    healthy = False
+    error = ""
+    with console.status("Please wait...", spinner="dots"):
+        (healthy, error) = check_health(base_url)
+
+    if not healthy:
+        print(
+            f"[red]Invalid base URL: health check failed ({base_url})\nError: {error}[/red]"
+        )
+        raise typer.Abort()
+
+    _ = Config().save({"base_url": base_url})
+
+    print("[green]Done![/green]")
+
+
+@app.command()
+def version():
+    print("PidanCLI v0.1.0")
+
+
+def main():
+    app()
