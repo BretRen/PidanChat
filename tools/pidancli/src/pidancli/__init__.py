@@ -10,7 +10,7 @@ from platformdirs import user_config_path
 from rich import print
 from rich.console import Console
 
-from pidancli.pocketbase import login_pocketbase
+from pidancli.pocketbase import login_pocketbase, refresh_auth
 from pidancli.utils import check_health, extract_base_url
 
 app = typer.Typer(help="CLI tool for initializing and authenticating with PidanChat.")
@@ -201,6 +201,51 @@ def logout():
     )
 
     Config.save({**current, "auth": None, "token": None})
+    print("[green]Done[/green]")
+
+
+@app.command()
+def refresh():
+    base_url = Config.get_value(Config.load(), "base_url")
+    if not isinstance(base_url, str) or not base_url:
+        print("Please initialize using `init` first.")
+        raise typer.Abort()
+
+    token = Config.get_value(Config.load(), "token")
+    if not isinstance(token, str) or not token:
+        print("Please login first.")
+        raise typer.Abort()
+
+    with console.status("Please wait...", spinner="dots"):
+        ok, payload = refresh_auth(base_url, token)
+
+    if not ok:
+        console.print(f"[red]{payload}[/red]")
+        raise typer.Abort()
+
+    result = cast(dict[str, object], payload)
+    loaded = Config.load()
+    current: dict[str, JSONValue] = (  # euhhh hate type checking
+        cast(dict[str, JSONValue], loaded) if isinstance(loaded, dict) else {}
+    )
+    Config.save({**current, "token": result["token"], "auth": result["record"]})
+
+    print("[green]Done[/green]")
+
+
+config_app = typer.Typer(help="Operations related to configuration files")
+app.add_typer(config_app, name="config")
+
+
+@config_app.command()
+def reset():
+    confirm = cast(
+        bool, questionary.confirm("Are you sure? This cannot be undo.", False).ask()
+    )
+    if not confirm:
+        return
+
+    Config.save({})
     print("[green]Done[/green]")
 
 
