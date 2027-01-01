@@ -20,9 +20,9 @@
 | C4   | Private Channels                                                              | Finished |            | Pidan  |
 | C4.1 | - New Permission: `manage_private_channels` For delete and look channels name | Finished |            | Pidan  |
 | C4.2 | - New Permission: `create_private_channels` For create private channels       | Finished |            | Pidan  |
-| M4   | Unread message counts                                                         | Waiting  | Accelerate |        |
-| C5   | Channel Manager                                                               | Working  |            | Pidan  |
-| M3   | Reply Messages                                                                | Waiting  |            |        |
+| M4   | Unread message counts                                                         | Finished | Accelerate | Pidan  |
+| C5   | Channel Manager                                                               | Finished |            | Pidan  |
+| D3   | CLI                                                                           | Waiting  |            |        |
 | M5   | Emoji Reaction                                                                | Waiting  |            |        |
 | M6   | File Upload                                                                   | Waiting  |            |        |
 | M7   | Topic (or Thread? I'm not sure)                                               | Waiting  |            |        |
